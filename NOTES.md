@@ -84,6 +84,19 @@ checked. Items here correct or sharpen [PLAN.md](PLAN.md).
     the batch means of s and n, which is not the same as the mean of the per-token values.
     We apply it per token.
 
+13. **Fig. 4 targets for the default-length retrain (layer 18).** Read off the figure by
+    eye on 2026-12-18, so each is good to about ±0.01: quadratic 0.33, composite 0.38,
+    atomic 0.395, TopK raw (vector space) 0.175, TopK corrected (product space) 0.32.
+    These are on training tokens (item 5) with the batch-mean conversion (item 12).
+    Composite at 0.38 against the pretrained model's 0.352 fits item 2 (8x longer training).
+
+14. **A different stream seed does not give held-out text.** The held-out set uses stream
+    seed 1234 against the cache's seed 0, but both shuffle the same first buffer of the
+    dataset stream. On the GPU run, 1,564 of the 2,588 candidate sequences were identical
+    to training-cache sequences and were dropped by the row-hash exclusion; the 1,024 kept
+    sequences (250,367 tokens) have no row in common with the cache. Without the exclusion
+    step about 60% of the "held-out" set would have been training text.
+
 ## Metric definitions taken from Gerasimov et al. (verified in the HTML)
 
 - Match: cos(decoder_i^(A), decoder_j^(B)) ≥ θ, θ = 0.7, following Leask et al. (2025); no

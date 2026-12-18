@@ -129,3 +129,15 @@ def test_train_sae_cli(tmp_path, variant):
     _run(ROOT / "scripts" / "eval_recon.py", "--ae", folder, "--eval", ev, "--out", tmp_path / "m.json", "--device", "cpu")
     m = json.loads((tmp_path / "m.json").read_text())["metrics"]
     assert m["l0"]["mean"] <= 3 and m["nmse_vector"]["mean"] < 0.5
+
+
+def test_plots_cli(tmp_path):
+    """The figure script reads the study records the seed study writes."""
+    pytest.importorskip("matplotlib")
+    for kind, kw in (("composite", dict(d_hidden=32, d_latent=24, tiles=4, hoyer=0.3)), ("topk", dict(d_latent=24, k=4))):
+        runs = _family(tmp_path, kind, 3, **kw)
+        _run(ROOT / "scripts" / "seed_study.py", "--runs", *runs, "--name", kind, "--out", tmp_path / "runs" / "seed_study",
+             "--nulls", "2", "--device", "cpu", "--subsamples", "2", "--thetas", "0.9", "0.999")
+    _run(ROOT / "scripts" / "plots.py", tmp_path / "runs", tmp_path / "figures")
+    made = {p.name for p in (tmp_path / "figures").glob("*.png")}
+    assert {"stability_vs_threshold.png", "global_similarity.png"} <= made

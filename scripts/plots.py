@@ -1,0 +1,205 @@
+"""Figures from the JSON records under runs/. Static PNGs, one message per figure.
+
+    python scripts/plots.py runs figures
+
+Colour follows the model type everywhere: blue = bilinear composite, orange = TopK SAE,
+grey = null baselines. Line style carries the second variable, and every series is also
+labelled directly or in a legend, so identity never rests on colour alone.
+"""
+import json
+import pathlib
+import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+BLUE, ORANGE, AQUA, GREY, INK, MUTED = "#257de0", "#f47230", "#00b894", "#8a8a8a", "#191919", "#666666"
+COLOR = {"composite": BLUE, "topk": ORANGE, "topk-std": AQUA}
+LABEL = {"composite": "Bilinear (composite)", "topk": "TopK SAE", "topk-std": "TopK SAE (standard)"}
+
+plt.rcParams.update({
+    "font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "text.color": INK,
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False,
+    "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6, "lines.linewidth": 2,
+    "legend.frameon": False, "figure.dpi": 150, "savefig.bbox": "tight", "axes.titlesize": 11,
+    "axes.titleweight": "bold", "axes.titlelocation": "left",
+})
+
+
+def load(path):
+    return json.loads(pathlib.Path(path).read_text())
+
+
+def stability_figure(runs: pathlib.Path, out: pathlib.Path):
+    """Stable and unstable fraction against the match threshold, with untrained nulls."""
+    studies = {k: load(runs / "seed_study" / f"{k}.json") for k in ("composite", "topk")
+               if (runs / "seed_study" / f"{k}.json").exists()}
+    if not studies:
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharey=True)
+    for ax, key, title in zip(axes, ("stable", "unstable"),
+                              ("Latents that reappear in every other seed", "Latents that reappear in no other seed")):
+        for kind, rec in studies.items():
+            rows = sorted(rec["result"]["stability"], key=lambda r: r["theta"])
+            x = [r["theta"] for r in rows]
+            y = [r[key]["mean"] for r in rows]
+            sd = [r[key]["sd"] for r in rows]
+            ax.plot(x, y, color=COLOR[kind], label=f"{LABEL[kind]}, {rec['n_runs']} seeds")
+            ax.fill_between(x, [a - b for a, b in zip(y, sd)], [a + b for a, b in zip(y, sd)], color=COLOR[kind], alpha=0.15, lw=0)
+            for name, null in rec.get("nulls", {}).items():
+                nrows = sorted(null["stability"], key=lambda r: r["theta"])
+                ls = {"untrained": ":", "untrained_dense": ":", "untrained_masked": "--"}.get(name, ":")
+                ax.plot([r["theta"] for r in nrows], [r[key]["mean"] for r in nrows], color=COLOR[kind], ls=ls, lw=1.2,
+                        alpha=0.8, label=f"{LABEL[kind]}, {name.replace('_', ' ')}")
+        ax.set_title(title)
+        ax.set_xlabel("match threshold on cosine (|cosine| for bilinear forms)")
+        ax.set_ylim(-0.02, 1.02)
+    axes[0].set_ylabel("fraction of latents")
+    axes[0].axvline(0.7, color=MUTED, lw=0.8)
+    axes[0].axvline(0.49, color=MUTED, lw=0.8, ls="--")
+    axes[0].text(0.705, 0.97, "0.7", color=MUTED, fontsize=8, va="top")
+    axes[0].text(0.495, 0.97, "0.49", color=MUTED, fontsize=8, va="top")
+    axes[1].legend(fontsize=8, loc="upper left")
+    fig.savefig(out / "stability_vs_threshold.png")
+    plt.close(fig)
+
+
+def ev_figure(runs: pathlib.Path, out: pathlib.Path):
+    """Cross-seed explained variance of the stable and unstable sets, with controls."""
+    for kind in ("composite", "topk"):
+        path = runs / "seed_study" / f"{kind}.json"
+        if not path.exists():
+            continue
+        rec = load(path)
+        thetas = [t for t, v in rec["result"]["by_theta"].items() if "ranks" in v["ev"]]
+        if not thetas:
+            continue
+        fig, axes = plt.subplots(1, len(thetas), figsize=(4.8 * len(thetas), 3.8), sharey=True, squeeze=False)
+        chance = rec["result"]["random_subspace_ev"]["ambient_dim"]
+        for ax, theta in zip(axes[0], thetas):
+            ev = rec["result"]["by_theta"][theta]["ev"]
+            r = ev["ranks"]
+            series = [("within/unstable", COLOR[kind], ":", "unstable set, same seed"),
+                      ("cross/unstable", COLOR[kind], "-", "unstable set, another seed's subspace"),
+                      ("random_latents->unstable", GREY, "-", "control: random latents of the other seed"),
+                      ("cross/stable", INK, "--", "stable set, another seed's subspace")]
+            for key, color, ls, label in series:
+                if key in ev:
+                    ax.plot(r, ev[key]["mean"], color=color, ls=ls, label=label, lw=1.8)
+            ax.plot(r, [x / chance for x in r], color=GREY, ls=":", lw=1.2, label="chance: random subspace")
+            ax.set_xscale("log", base=2)
+            ax.set_xlabel("rank r of the other seed's subspace")
+            ax.set_title(f"{LABEL[kind]}, threshold {theta} (sets of {ev['size']})")
+        axes[0][0].set_ylabel("explained variance")
+        axes[0][-1].legend(fontsize=8, loc="upper left")
+        fig.savefig(out / f"subspace_ev_{kind}.png")
+        plt.close(fig)
+
+
+def similarity_figure(runs: pathlib.Path, out: pathlib.Path):
+    """Global similarity (paper Eq. 5) between seeds, next to its reference points."""
+    rows = []
+    for kind in ("composite", "topk"):
+        for name, label in ((kind, "different seeds"), (f"{kind}_same_seed", "same seed, run twice"),
+                            (f"{kind}_rand", "random-weights Qwen")):
+            path = runs / "seed_study" / f"{name}.json"
+            if path.exists():
+                vals = [g["paper_eq5"] for g in load(path)["result"]["global_similarity"]]
+                rows.append((kind, label, sum(vals) / len(vals), min(vals), max(vals)))
+        path = runs / "seed_study" / f"{kind}.json"
+        if path.exists():
+            for name, null in load(path).get("nulls", {}).items():
+                vals = [g["paper_eq5"] for g in null["global_similarity"]]
+                rows.append((kind, name.replace("_", " "), sum(vals) / len(vals), min(vals), max(vals)))
+    if not rows:
+        return
+    fig, ax = plt.subplots(figsize=(7, 0.42 * len(rows) + 1.2))
+    for i, (kind, label, mean, lo, hi) in enumerate(rows[::-1]):
+        ax.barh(i, mean, color=COLOR[kind], height=0.6)
+        ax.plot([lo, hi], [i, i], color=INK, lw=1.2)
+        ax.text(max(hi, mean) + 0.01, i, f"{mean:.2f}", va="center", fontsize=9)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([f"{LABEL[k]}: {lab}" for k, lab, *_ in rows[::-1]], fontsize=9)
+    ax.set_xlim(0, 1.08)
+    ax.set_xlabel("global similarity Sim_F (paper Eq. 5); line = range over pairs")
+    ax.grid(axis="y", visible=False)
+    fig.savefig(out / "global_similarity.png")
+    plt.close(fig)
+
+
+def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
+    """Error against Hoyer density (both axes), and error against L0."""
+    recs = [load(p) for p in sorted((runs / "phase2" / "heldout").glob("*.json"))] if (runs / "phase2").exists() else []
+    recs += [load(p) for p in sorted((runs / "phase0" / "heldout").glob("*seed0.json"))] if (runs / "phase0" / "heldout").exists() else []
+    recs = [r for r in recs if r["metrics"]["kind"] in ("composite", "topk", "topk-std")]
+    if not recs:
+        return
+
+    def err(m):
+        return (m["nmse_product"] if m["kind"].startswith("topk") else m["nmse_product_as_trained"])["mean"]
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharey=True)
+    for ax, key, title in ((axes[0], "latent", "Per latent, across tokens"), (axes[1], "token", "Per token, across latents")):
+        for kind in ("composite", "topk", "topk-std"):
+            pts = []
+            for r in recs:
+                m, tags = r["metrics"], r["config"].get("tags", [])
+                if m["kind"] != kind or (kind == "topk" and "adam" in tags):
+                    continue
+                x = m["hoyer_latent_batch"]["dead_as_zero"] if key == "latent" else m["hoyer_token"]["mean"]
+                lab = f"k={r['config']['k']}" if kind.startswith("topk") else f"α={r['config']['hoyer']}"
+                pts.append((x, err(m), lab))
+            pts.sort()
+            if pts:
+                ax.plot([p[0] for p in pts], [p[1] for p in pts], "o-", color=COLOR[kind], label=LABEL[kind], ms=5)
+                for x, y, lab in pts:
+                    ax.annotate(lab, (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7, color=MUTED)
+        ax.set_title(title)
+        ax.set_xlabel("Hoyer density (0 = one-hot, 1 = uniform)")
+    axes[0].set_ylabel("product-space NMSE (held-out tokens)")
+    axes[1].legend(fontsize=8)
+    fig.savefig(out / "error_vs_hoyer.png")
+    plt.close(fig)
+
+    post = sorted((runs / "phase2" / "posthoc").glob("*.json")) if (runs / "phase2" / "posthoc").exists() else []
+    if not post:
+        return
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+    for path in post:
+        rec = load(path)
+        alpha = rec["config"]["hoyer"]
+        main = alpha == 0.3
+        for mode, ls in (("topk", "-"), ("tau", "--")):
+            rows = [r for r in rec["rows"] if r["decoder"] == "as_trained" and r["off_mode"] == "offset" and r["mode"] == mode]
+            rows = sorted(rows, key=lambda r: r["l0"]["mean"])
+            rows = [r for r in rows if r["l0"]["mean"] >= 1]
+            if main or mode == "topk":
+                ax.plot([r["l0"]["mean"] for r in rows], [r["nmse_product"]["mean"] for r in rows], ls=ls, color=BLUE,
+                        alpha=1.0 if main else 0.35, lw=2 if main else 1.2,
+                        label=(f"Bilinear α=0.3, {'per-token top-k' if mode == 'topk' else 'threshold in s.d.'}" if main else None))
+    for kind in ("topk", "topk-std"):
+        pts = sorted((r["metrics"]["l0"]["mean"], err(r["metrics"])) for r in recs
+                     if r["metrics"]["kind"] == kind and not (kind == "topk" and "adam" in r["config"].get("tags", [])))
+        if pts:
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], "o-", color=COLOR[kind], label=LABEL[kind], ms=5)
+    ax.set_xscale("log", base=2)
+    ax.set_xlabel("L0: latents switched on per token")
+    ax.set_ylabel("product-space NMSE (held-out tokens)")
+    ax.set_title("Error at matched L0 (faint blue: other α)")
+    ax.legend(fontsize=8)
+    fig.savefig(out / "error_vs_l0.png")
+    plt.close(fig)
+
+
+def main():
+    runs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    for f in (stability_figure, ev_figure, similarity_figure, pareto_figures):
+        f(runs, out)
+    print("wrote", sorted(p.name for p in out.glob("*.png")))
+
+
+if __name__ == "__main__":
+    main()
