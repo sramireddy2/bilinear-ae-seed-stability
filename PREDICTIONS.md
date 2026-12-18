@@ -4,17 +4,14 @@ Dated 2026-12-18. At this point the only real number seen is the pretrained auto
 reconstruction error (Phase 0, step 1). No autoencoder has been trained and no seed
 comparison has been computed.
 
-## Yours (fill in before the GPU runs start)
+## Whose predictions these are
 
-1. Fraction of TopK SAE latents (k = 32) that reappear in all four other seeds at cosine ≥ 0.7: ____
-2. Same for bilinear composite latents, at Frobenius |cosine| ≥ 0.49 and ≥ 0.7: ____ / ____
-3. Are bilinear latents more, less or equally seed-stable than TopK latents? ____
-4. Do the unstable bilinear latents span a subspace that reappears across seeds
-   (cross-seed EV clearly above the random-latent control)? ____
-5. At a matched L0 of 32 per token (post-hoc top-k), is the bilinear product-space error
-   below, near or above the TopK SAE's? ____
+On 2026-12-18, before the GPU instance was launched, the project owner chose to adopt the
+predictions below (written by Claude) as the project's predictions rather than write a
+separate set. They were written before any training run and are not edited afterwards.
 
-## Claude's (recorded for calibration; not a substitute for yours)
+## Predictions
+
 
 1. TopK stable fraction at 0.7: **0.25 to 0.5**. Lower than Gerasimov et al.'s 0.62 at k = 32,
    because these runs see 8.4M tokens and their stable fraction keeps rising with tokens.

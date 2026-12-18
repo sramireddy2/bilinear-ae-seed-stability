@@ -53,7 +53,9 @@ def main():
         model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype)
     else:
         torch.manual_seed(args.init_seed)
-        model = AutoModelForCausalLM.from_config(AutoConfig.from_pretrained(args.model))
+        cfg = AutoConfig.from_pretrained(args.model)
+        cfg = cfg.get_text_config() if hasattr(cfg, "get_text_config") else cfg   # multimodal wrapper config
+        model = AutoModelForCausalLM.from_config(cfg)
     model = model.to(args.device, dtype).eval()
     hooked = Hooked(model, hook_module(model, args.layer, args.hook))
 

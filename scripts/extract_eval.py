@@ -66,7 +66,9 @@ def main():
         tok.pad_token = tok.eos_token
     if args.random_init:
         torch.manual_seed(args.init_seed)
-        model = AutoModelForCausalLM.from_config(AutoConfig.from_pretrained(args.model))
+        cfg = AutoConfig.from_pretrained(args.model)
+        cfg = cfg.get_text_config() if hasattr(cfg, "get_text_config") else cfg   # multimodal wrapper config
+        model = AutoModelForCausalLM.from_config(cfg)
     else:
         model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype)
     model = model.to(args.device, dtype).eval()

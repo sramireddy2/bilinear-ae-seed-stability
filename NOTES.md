@@ -10,8 +10,11 @@ checked. Items here correct or sharpen [PLAN.md](PLAN.md).
    (`src/cli/conf/train.yaml`) is `Qwen/Qwen3.5-0.8B`, and the pretrained weights live in
    `tdooms/qwen3.5-0.8b-scope`, a name the code derives from the model name, which would be
    `qwen3.5-0.8b-base-scope` for the Base model. Both models exist on Hugging Face.
-   *Not yet resolved.* Test: evaluate the pretrained autoencoder on activations from each
-   model; the one it was trained on gives roughly 0.35, the other should be clearly worse.
+   **Resolved 2026-12-18:** the pretrained autoencoder scores 0.363 on held-out tokens from
+   `Qwen/Qwen3.5-0.8B` and 0.437 on the same documents through `Qwen/Qwen3.5-0.8B-Base`
+   (15,624 tokens each, standard error 0.001; see RESULTS.md). It was trained on the
+   non-Base model, which is also the code default. We use `Qwen/Qwen3.5-0.8B` throughout.
+   Which model produced the paper's Fig. 4 cannot be told from here; worth asking Ward.
 
 2. **The pretrained model is not the paper's default configuration.** README: it was trained
    for 8,192 steps at batch 64 (about 134M tokens by that description; the paper's App. H
@@ -68,7 +71,8 @@ checked. Items here correct or sharpen [PLAN.md](PLAN.md).
     uses K = C[(LLᵀ)⊙(RRᵀ)]Cᵀ, the Gram of the unsymmetrised forms l_j r_jᵀ. The target xxᵀ is
     symmetric, so the antisymmetric part of X̂ is pure error:
     ‖X̂ − X‖² = ‖sym(X̂) − X‖² + ‖antisym(X̂)‖². Symmetrising the decoder after training can
-    only lower the reported error. How much is an empirical question; we report both.
+    only lower the reported error. On the pretrained model the gap is small: 0.6% of the
+    error (0.3634 as trained, 0.3612 symmetrised). We report both.
 
 11. **Their similarity code does symmetrise** (answering the plan's question): `network()`
     contracts the polarised form ¼[(l+r)(l+r)ᵀ − (l−r)(l−r)ᵀ] = ½(l rᵀ + r lᵀ). Our Gram
