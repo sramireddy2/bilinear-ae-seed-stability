@@ -1,0 +1,117 @@
+"""The seed-study pipeline on fabricated runs with planted structure.
+
+Each fabricated run has, in a D = 300 dimensional space:
+  * 20 latents shared by every run (small noise, shuffled order): should be 'stable';
+  * 30 latents drawn at random inside one fixed 15-dimensional subspace, redrawn per run:
+    individually unmatched, but their span is the same in every run;
+  * optionally 30 latents drawn at random from the whole space: unmatched and no shared span.
+"""
+import pytest
+import torch
+
+from seedstab import study
+from seedstab import subspace as ss
+
+D, N_SHARED, N_SUB, SUB_DIM, N_RUNS = 300, 20, 30, 15, 4
+
+
+def _unit(x):
+    return x / x.norm(dim=1, keepdim=True)
+
+
+def _runs(with_noise_group: bool, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    shared = _unit(torch.randn(N_SHARED, D, generator=g))
+    basis, _ = torch.linalg.qr(torch.randn(D, SUB_DIM, generator=g))
+    runs, labels = [], []
+    for _ in range(N_RUNS):
+        parts = [_unit(shared + 0.01 * torch.randn(N_SHARED, D, generator=g)),
+                 _unit(torch.randn(N_SUB, SUB_DIM, generator=g) @ basis.T)]
+        lab = [0] * N_SHARED + [1] * N_SUB
+        if with_noise_group:
+            parts.append(_unit(torch.randn(N_SUB, D, generator=g)))
+            lab += [2] * N_SUB
+        X = torch.cat(parts)
+        perm = torch.randperm(len(X), generator=g)
+        scale = torch.rand(len(X), generator=g) + 0.5           # norms must not matter
+        runs.append((X * scale[:, None])[perm])
+        labels.append(torch.tensor(lab)[perm])
+    grams = {(a, s): runs[a] @ runs[s].T for a in range(N_RUNS) for s in range(N_RUNS)}
+    return grams, labels
+
+
+@pytest.mark.parametrize("with_noise_group", [False, True])
+def test_planted_stable_latents_are_recovered(with_noise_group):
+    grams, labels = _runs(with_noise_group)
+    best = study.best_matches(grams, N_RUNS, absolute=False)
+    sets = study.sets_at(best, theta=0.7)
+    for a in range(N_RUNS):
+        assert set(sets[a]["stable"].tolist()) == set(torch.nonzero(labels[a] == 0).flatten().tolist())
+        # random latents inside a 15-dimensional subspace sometimes pass 0.7 by chance in some
+        # run, so the unstable set is a subset of the non-shared latents, not all of them
+        planted_other = set(torch.nonzero(labels[a] != 0).flatten().tolist())
+        assert set(sets[a]["unstable"].tolist()) <= planted_other
+        assert len(sets[a]["unstable"]) > 0.5 * len(planted_other)
+    total = len(labels[0])
+    row = [r for r in study.stability_table(best, [0.3, 0.7, 0.9]) if r["theta"] == 0.7][0]
+    assert row["stable"]["mean"] == pytest.approx(N_SHARED / total) and row["stable"]["sd"] == pytest.approx(0)
+    assert 0.5 * (1 - N_SHARED / total) < row["unstable"]["mean"] <= 1 - N_SHARED / total
+    for r in study.hungarian_check(grams, N_RUNS, False, [0.7]):
+        assert r["iou@0.7"] == pytest.approx(1.0)
+
+
+def test_unstable_latents_in_a_shared_subspace_show_high_cross_ev():
+    grams, _ = _runs(with_noise_group=False)
+    sets = study.sets_at(study.best_matches(grams, N_RUNS, False), 0.7)
+    ev = study.ev_curves(grams, sets, N_RUNS, ranks=[5, SUB_DIM, 20], subsamples=5)
+    assert ev["size"] == N_SHARED
+    at = ev["ranks"].index(SUB_DIM)
+    assert ev["cross/unstable"]["mean"][at] == pytest.approx(1.0, abs=1e-6)       # same span, different latents
+    assert ev["within/unstable"]["mean"][at] == pytest.approx(1.0, abs=1e-6)
+    assert ev["cross/stable"]["mean"][-1] > 0.9                                   # same latents plus noise
+    # controls: other latents of the anchor explain the unstable set far less
+    assert ev["stable->unstable"]["mean"][at] < 0.2
+    assert ev["random_latents->unstable"]["mean"][at] < ev["cross/unstable"]["mean"][at] - 0.2
+    assert ss.random_subspace_ev(SUB_DIM, D) == pytest.approx(0.05)
+
+
+def test_unstable_latents_with_no_shared_subspace_show_chance_cross_ev():
+    """Only the whole-space random group as 'unstable': cross EV sits at the r / D chance level."""
+    g = torch.Generator().manual_seed(3)
+    shared = _unit(torch.randn(N_SHARED, D, generator=g))
+    runs = [torch.cat([_unit(shared + 0.01 * torch.randn(N_SHARED, D, generator=g)),
+                       _unit(torch.randn(N_SUB, D, generator=g))]) for _ in range(N_RUNS)]
+    grams = {(a, s): runs[a] @ runs[s].T for a in range(N_RUNS) for s in range(N_RUNS)}
+    sets = study.sets_at(study.best_matches(grams, N_RUNS, False), 0.7)
+    ev = study.ev_curves(grams, sets, N_RUNS, ranks=[SUB_DIM], subsamples=20)
+    assert ev["cross/unstable"]["mean"][0] == pytest.approx(ss.random_subspace_ev(SUB_DIM, D), abs=0.02)
+    assert ev["within/unstable"]["mean"][0] > 0.7
+
+
+def test_set_effective_rank_separates_low_rank_unstable_set():
+    grams, _ = _runs(with_noise_group=False)
+    sets = study.sets_at(study.best_matches(grams, N_RUNS, False), 0.7)
+    er = study.set_effective_ranks(grams, sets, N_RUNS, subsamples=5)
+    assert er["unstable"]["mean"] <= SUB_DIM + 1e-6 < er["stable"]["mean"]
+
+
+def test_global_similarity_and_sign_handling():
+    grams, _ = _runs(with_noise_group=True)
+    rows = study.global_similarity(grams, N_RUNS, sim_h_topk=None)
+    assert len(rows) == N_RUNS * (N_RUNS - 1) // 2 and all(0 < r["paper_eq5"] < 1 for r in rows)
+    # flip the sign of every latent of run 1: raw cosine loses all matches, |cosine| keeps them
+    flipped = dict(grams)
+    for s in range(N_RUNS):
+        if s != 1:
+            flipped[(1, s)], flipped[(s, 1)] = -grams[(1, s)], -grams[(s, 1)]
+    raw = study.stability_table(study.best_matches(flipped, N_RUNS, absolute=False), [0.7])[0]
+    ab = study.stability_table(study.best_matches(flipped, N_RUNS, absolute=True), [0.7])[0]
+    assert raw["stable"]["mean"] == 0 and ab["stable"]["mean"] == pytest.approx(N_SHARED / (N_SHARED + 2 * N_SUB))
+
+
+def test_null_calibration():
+    g = torch.Generator().manual_seed(0)
+    runs = [_unit(torch.randn(200, D, generator=g)) for _ in range(3)]
+    grams = {(a, s): runs[a] @ runs[s].T for a in range(3) for s in range(3)}
+    q = study.null_calibration(study.best_matches(grams, 3, absolute=True))
+    assert 0.1 < q["0.5"] < q["0.999"] <= q["1.0"] < 0.5        # far below any match threshold

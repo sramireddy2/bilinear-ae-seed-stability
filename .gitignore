@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+third_party/manifolds/
+_logs/
+*.safetensors

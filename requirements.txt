@@ -1,0 +1,18 @@
+# Analysis environment (Python 3.13). GPU machines install CUDA torch instead of the CPU wheel.
+torch
+numpy
+scipy
+pytest
+einops
+opt_einsum
+jaxtyping
+quimb
+huggingface_hub
+hf_xet
+safetensors
+datasets
+tqdm
+matplotlib
+accelerate
+# pinned by the authors (pyproject.toml of tdooms/manifolds @ 9521b89)
+transformers @ git+https://github.com/huggingface/transformers.git@bbb51c83c151c3285d7f0e63ea6a68165c61cc58

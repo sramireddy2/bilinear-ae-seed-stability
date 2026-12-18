@@ -1,0 +1,91 @@
+{
+  "autoencoder": "C:\\Users\\shank\\.cache\\huggingface\\hub\\models--tdooms--qwen3.5-0.8b-scope\\snapshots\\00687d20ce8d5321e5279d55138b58358bad2408\\composite-l18-x16-b8-h3e-1",
+  "config": {
+    "layer": 18,
+    "kind": "composite",
+    "d_model": 1024,
+    "d_hidden": 16384,
+    "d_latent": 8192,
+    "hoyer": 0.3,
+    "hook": "mlp",
+    "tags": [],
+    "k": null,
+    "penalty": 0.1,
+    "tiles": 4
+  },
+  "eval_set": "C:\\Users\\shank\\bae-data\\eval-qwen3.5-0.8b-l18-local",
+  "eval_manifest": {
+    "model_name": "Qwen/Qwen3.5-0.8B",
+    "random_init": false,
+    "init_seed": 0,
+    "layer": 18,
+    "hook": "mlp",
+    "hooked_module": "Qwen3_5MLP",
+    "dataset_name": "HuggingFaceFW/fineweb-edu",
+    "dataset_subset": "sample-10BT",
+    "sequence_length": 256,
+    "stream_seed": 1234,
+    "buffer_size": 10000,
+    "n_sequences": 64,
+    "total_tokens": 15624,
+    "d_model": 1024,
+    "model_dtype": "torch.float32",
+    "stored_dtype": "float32",
+    "device": "cpu",
+    "excluded_caches": [],
+    "sequences_dropped_as_training": 0,
+    "act_norm_mean": 42.31745910644531,
+    "act_norm_std": 1.0306060314178467,
+    "acts_sha1": "e0bde5b8048a0371244a8451066ae7f1edc1caab"
+  },
+  "tokens_used": 15624,
+  "device": "cpu",
+  "commit": "unknown",
+  "authors_commit": "9521b897496b0287af0203415dbc127b4b74ca66",
+  "torch": "2.16.0+cpu",
+  "seconds": 271.2,
+  "metrics": {
+    "kind": "composite",
+    "tokens": 15624,
+    "k": 8192,
+    "nmse_product_as_trained": {
+      "mean": 0.36344855904356943,
+      "sem": 0.0009696888296713156,
+      "n": 15624
+    },
+    "nmse_product_symmetrised_decoder": {
+      "mean": 0.36116857134560154,
+      "sem": 0.0009721852572763693,
+      "n": 15624
+    },
+    "antisymmetric_share_of_error": 0.006273206789046526,
+    "hoyer_latent_batch": {
+      "alive_only": 0.3856187967035783,
+      "dead_as_zero": 0.3856187967035783
+    },
+    "hoyer_latent_all": {
+      "alive_only": 0.3443880336247982,
+      "dead_as_zero": 0.3443880336247982
+    },
+    "hoyer_token": {
+      "mean": 0.33727127398137396,
+      "sem": 0.0003217160789699071,
+      "n": 15624
+    },
+    "hoyer_token_contribution_scaled": {
+      "mean": 0.3355785254919074,
+      "sem": 0.0003132614442359407,
+      "n": 15624
+    },
+    "dead_forms": 0,
+    "latent_hoyer_quantiles": {
+      "0.05": 0.16544929305684958,
+      "0.25": 0.24640149398281047,
+      "0.5": 0.3209334341020049,
+      "0.75": 0.41408984253286846,
+      "0.9": 0.5661487520278132,
+      "0.95": 0.6192330175810636
+    },
+    "C_nonzero_fraction": 0.0010000020265579224
+  }
+}
