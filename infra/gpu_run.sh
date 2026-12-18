@@ -64,6 +64,7 @@ setup)
   command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
   if [ ! -d "$AUTH/.git" ]; then git clone https://github.com/tdooms/manifolds "$AUTH"; fi
   git -C "$AUTH" checkout -q "$AUTH_COMMIT"
+  echo 3.13 > "$AUTH/.python-version"   # kahypar (authors' dependency) has no build for newer Pythons
   (cd "$AUTH" && uv sync --extra dev)
   (cd "$REPO" && $PY -m pytest tests -q) 2>&1 | tail -3 | tee -a "$LOGS/driver.log"
   nvidia-smi --query-gpu=name,memory.total --format=csv | tee -a "$LOGS/driver.log"
