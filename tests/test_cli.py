@@ -141,3 +141,36 @@ def test_plots_cli(tmp_path):
     _run(ROOT / "scripts" / "plots.py", tmp_path / "runs", tmp_path / "figures")
     made = {p.name for p in (tmp_path / "figures").glob("*.png")}
     assert {"stability_vs_threshold.png", "global_similarity.png"} <= made
+
+
+@pytest.mark.parametrize("kind,kw", [("composite", dict(d_hidden=32, d_latent=24, tiles=4, hoyer=0.3)),
+                                     ("topk", dict(d_latent=24, k=4))])
+def test_examples_cli(tmp_path, kind, kw, monkeypatch):
+    """Top-activating tokens: the reported token is where the chosen latent is largest."""
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    runs = _family(tmp_path, kind, 3, **kw)
+    _run(ROOT / "scripts" / "seed_study.py", "--runs", *runs, "--name", kind, "--out", tmp_path / "study",
+         "--device", "cpu", "--subsamples", "2", "--thetas", "0.9")
+    torch.manual_seed(1)
+    n_seq, t = 20, 12
+    seqs = torch.randint(0, 1000, (n_seq, t))
+    acts = torch.randn(n_seq * (t - 1), 16).float()
+    ev = tmp_path / "eval"
+    ev.mkdir()
+    save_file({"acts": acts, "seq_idx": torch.arange(n_seq).repeat_interleave(t - 1).int(),
+               "pos": torch.arange(1, t).repeat(n_seq).int()}, str(ev / "eval.safetensors"))
+    save_file({"sequences": seqs.int()}, str(ev / "sequences.safetensors"))
+    (ev / "manifest.json").write_text(json.dumps({"model_name": "none/none"}))
+    out = tmp_path / "examples.md"
+    _run(ROOT / "scripts" / "examples.py", "--study", tmp_path / "study" / kind, "--ae", runs[0], "--eval", ev,
+         "--theta", "0.9", "--n", "3", "--top", "2", "--context", "3", "--out", out, "--device", "cpu")
+    text = out.read_text(encoding="utf-8")
+    assert text.count("### Latent") == 3                       # stable set only: nothing is unstable here
+    # recompute the first listed latent's top token by hand
+    i = int(text.split("### Latent ")[1].split()[0])
+    ae = Autoencoder.from_path(runs[0]).float()
+    with torch.no_grad():
+        z = ae.encode(acts)[:, i] + (ae.offset[i] if kind == "composite" else 0)
+    top = int(z.argmax())
+    s, q = top // (t - 1), top % (t - 1) + 1
+    assert f"**[[{int(seqs[s, q])}]]**" in text.split("### Latent ")[1]
