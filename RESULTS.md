@@ -19,7 +19,7 @@ Two evaluation sets:
 
 | Model | Paper | Ours, cache head | Ours, held-out |
 | --- | --- | --- | --- |
-| Pretrained composite (authors' weights, 64x more training tokens) | 0.352 (README) | 0.3572 | 0.3535 |
+| Pretrained composite (authors' weights; 8x to 16x more training tokens: Appendix H says 64M, the README's settings give 134M) | 0.352 (README) | 0.3572 | 0.3535 |
 | TopK SAE k=32, vector-space NMSE | 0.1748 (Fig. 4) | 0.1753 | 0.1742 |
 | TopK SAE k=32, product-space NMSE | 0.3194 (Fig. 4) | 0.3188 | 0.3171 |
 | Quadratic (dense C), retrained | 0.3301 (Fig. 4) | 0.3450 | 0.3418 |
