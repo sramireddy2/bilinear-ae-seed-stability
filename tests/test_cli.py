@@ -179,3 +179,22 @@ def test_examples_cli(tmp_path, kind, kw, monkeypatch):
     top = int(z.argmax())
     s, q = top // (t - 1), top % (t - 1) + 1
     assert f"**[[{int(seqs[s, q])}]]**" in text.split("### Latent ")[1]
+
+
+def test_duplicates_cli(tmp_path):
+    """A composite model in which latent 1 is a copy of latent 0 with the opposite sign and
+    latent 2 a positive copy: the script finds one group of three and the negative pairs."""
+    torch.manual_seed(0)
+    ae = Autoencoder.from_config("composite", layer=0, d_model=16, d_hidden=32, d_latent=24, tiles=4, hoyer=0.3).float()
+    with torch.no_grad():
+        ae.down.weight.copy_(torch.randn_like(ae.down.weight))
+        ae.down.weight[1] = -2.0 * ae.down.weight[0]
+        ae.down.weight[2] = 0.5 * ae.down.weight[0]
+    folder = _save(ae, tmp_path / "composite-dup")
+    _run(ROOT / "scripts" / "duplicates.py", "--runs", folder, "--out", tmp_path / "dup.json", "--device", "cpu")
+    r = json.loads((tmp_path / "dup.json").read_text())["runs"][0]
+    lv = r["levels"]["0.95"]
+    assert lv["groups"] == 22 and lv["largest_group"] == 3
+    assert abs(lv["has_duplicate"] - 3 / 24) < 1e-9
+    assert abs(lv["negative_among_duplicate_pairs"] - 4 / 6) < 1e-9      # ordered pairs (0,1),(1,0),(1,2),(2,1) of 6
+    assert lv["same_top_unit_among_duplicates"] == 1.0
