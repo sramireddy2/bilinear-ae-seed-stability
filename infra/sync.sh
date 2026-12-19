@@ -11,4 +11,8 @@ if ! git diff --quiet "$(ssh $OPTS ubuntu@$IP 'git -C ~/bae rev-parse HEAD')" HE
 fi
 git bundle create "$TEMP/bae.bundle" --all >/dev/null 2>&1
 scp -q $OPTS "$TEMP/bae.bundle" ubuntu@$IP:~/bae.bundle
-ssh $OPTS ubuntu@$IP 'cd ~/bae && git pull -q ~/bae.bundle master && git log --oneline | head -1'
+# Move the instance to the new commit without touching its result files (which may also be
+# committed here), then refresh the code. infra/ is refreshed only when no stage is running.
+ssh $OPTS ubuntu@$IP 'cd ~/bae && git fetch -q ~/bae.bundle master && git reset -q FETCH_HEAD \
+  && git checkout -q -- src scripts tests requirements.txt \
+  && (pgrep -f gpu_run.sh >/dev/null || git checkout -q -- infra) && git log --oneline | head -1'
