@@ -344,7 +344,10 @@ with Adam 0.446 / 0.357 / 0.296 / 0.304.
 
 Dead latents: at k = 16 about a third of the latents of either SAE never fire on the
 held-out set; at k = 32, 6%; at k ≥ 64 almost none. The bilinear model has none by
-construction. DENSE_LINE
+construction. Dense latents: at k = 32, four to six latents of either
+SAE fire on more than 10% of held-out tokens. The paper's SAE, which has no bias term, has
+one latent that fires on 99.8% of tokens; the standard SAE's densest latent fires on 22%.
+At k = 128, 126 to 161 latents fire on more than 10% of tokens in either SAE.
 
 ### 3. Error at matched L0: switching bilinear latents off after training
 

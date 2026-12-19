@@ -9,6 +9,7 @@
 #   bash infra/gpu_run.sh phase0b   # training-length check on the Phase 0 gap
 #   bash infra/gpu_run.sh examples  # example tokens for stable and unstable latents
 #   bash infra/gpu_run.sh long      # three seeds of each model at twice the default training length
+#   bash infra/gpu_run.sh long0     # the other two bilinear variants at that length
 #
 # Run from the repository root on the instance.
 # MODEL chooses the base model; HOURS_LIMIT (setup stage) schedules a hard shutdown.
@@ -262,6 +263,21 @@ long)
     done
   done
   log "long done"
+  ;;
+long0)
+  # The other two bilinear variants of the paper's Fig. 4 at 2,048 steps (needs the cache from `long`).
+  LCACHE="$AUTH/_activations/$BASE-l18-mlp-b2176"
+  HELD="$DATA/eval-heldout-long"
+  train quadratic-l18-x16-b8-h3e-1-steps2048-seed0 activations=$LCACHE model_name=$MODEL autoencoder.kind=quadratic \
+      autoencoder.d_hidden=16384 autoencoder.d_latent=8192 autoencoder.hoyer=0.3 seed=0 steps=2048 'autoencoder.tags=[steps2048,seed0]'
+  train atomic-l18-x8-h3e-1-steps2048-seed0 activations=$LCACHE model_name=$MODEL autoencoder.kind=atomic \
+      autoencoder.d_latent=8192 autoencoder.hoyer=0.3 seed=0 steps=2048 'autoencoder.tags=[steps2048,seed0]'
+  for name in quadratic-l18-x16-b8-h3e-1-steps2048-seed0 atomic-l18-x8-h3e-1-steps2048-seed0 quadratic-l18-x16-b8-h3e-1-seed0 atomic-l18-x8-h3e-1-seed0; do
+    score "$W/$name" "$HELD" "$RUNS/long/heldout/$name.json"
+    score "$W/$name" "$DATA/cache-head" "$RUNS/long/cache_head/$name.json"
+  done
+  $PY "$REPO/scripts/table.py" "$RUNS/long" | tee "$RUNS/long/table.txt"
+  log "long0 done"
   ;;
 phase0b)
   # Follow-up to the Phase 0 gap (retrained bilinear models 5-9% above Fig. 4):

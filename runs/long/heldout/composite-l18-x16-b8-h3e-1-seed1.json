@@ -1,0 +1,107 @@
+{
+  "autoencoder": "/home/ubuntu/bae/third_party/manifolds/_weights/qwen3.5-0.8b/composite-l18-x16-b8-h3e-1-seed1",
+  "config": {
+    "layer": 18,
+    "kind": "composite",
+    "d_model": 1024,
+    "d_latent": 8192,
+    "d_hidden": 16384,
+    "hoyer": 0.3,
+    "hook": "mlp",
+    "tags": [
+      "seed1"
+    ],
+    "tiles": 4,
+    "k": null,
+    "penalty": 0.1
+  },
+  "eval_set": "/home/ubuntu/bae/data/eval-heldout-long",
+  "eval_manifest": {
+    "model_name": "Qwen/Qwen3.5-0.8B",
+    "random_init": false,
+    "init_seed": 0,
+    "layer": 18,
+    "hook": "mlp",
+    "hooked_module": "Qwen3_5MLP",
+    "dataset_name": "HuggingFaceFW/fineweb-edu",
+    "dataset_subset": "sample-10BT",
+    "sequence_length": 256,
+    "stream_seed": 1234,
+    "buffer_size": 10000,
+    "n_sequences": 1018,
+    "total_tokens": 248837,
+    "d_model": 1024,
+    "model_dtype": "torch.bfloat16",
+    "stored_dtype": "float32",
+    "device": "cuda",
+    "excluded_caches": [
+      "/home/ubuntu/bae/third_party/manifolds/_activations/qwen3.5-0.8b-l18-mlp"
+    ],
+    "sequences_dropped_as_training": 1564,
+    "act_norm_mean": 42.28894805908203,
+    "act_norm_std": 1.0035029649734497,
+    "acts_sha1": "dea705323fe4579bad00f0498053b2970e5f6ae2",
+    "filtered_from": "/home/ubuntu/bae/data/eval-heldout",
+    "also_excluded_caches": [
+      "/home/ubuntu/bae/third_party/manifolds/_activations/qwen3.5-0.8b-l18-mlp-b2176"
+    ],
+    "sequences_before": 1024,
+    "sequences_dropped_as_training_here": 6
+  },
+  "tokens_used": 248837,
+  "device": "cuda",
+  "commit": "1499b0a87cca17a9bea0166f95961ddb9b60acf8",
+  "authors_commit": "9521b897496b0287af0203415dbc127b4b74ca66",
+  "torch": "2.16.0+cu132",
+  "seconds": 6.0,
+  "metrics": {
+    "kind": "composite",
+    "tokens": 248837,
+    "k": 8192,
+    "nmse_product_as_trained": {
+      "mean": 0.4040502892220413,
+      "sem": 0.00024117820008039497,
+      "n": 248837
+    },
+    "nmse_product_symmetrised_decoder": {
+      "mean": 0.40117501935953753,
+      "sem": 0.00024223702885392133,
+      "n": 248837
+    },
+    "antisymmetric_share_of_error": 0.007116119377315044,
+    "hoyer_latent_batch": {
+      "alive_only": 0.31711020765282405,
+      "dead_as_zero": 0.31711020765282405
+    },
+    "hoyer_latent_all": {
+      "alive_only": 0.30827543379094935,
+      "dead_as_zero": 0.30827543379094935
+    },
+    "hoyer_token": {
+      "mean": 0.33400064093750903,
+      "sem": 5.7768238893371766e-05,
+      "n": 248837
+    },
+    "hoyer_token_contribution_scaled": {
+      "mean": 0.32653868392951246,
+      "sem": 5.430609576803198e-05,
+      "n": 248837
+    },
+    "dead_forms": 0,
+    "latent_hoyer_quantiles": {
+      "0.05": 0.12058763014876098,
+      "0.25": 0.1801100073030487,
+      "0.5": 0.2488899184211087,
+      "0.75": 0.39899841097901717,
+      "0.9": 0.6140177233127743,
+      "0.95": 0.6561520915613365
+    },
+    "C_nonzero_fraction": 0.0010000020265579224,
+    "crosscheck": {
+      "tokens": 64,
+      "authors_reconstruction": 0.4208593964576721,
+      "ours": 0.4208593964576721,
+      "abs_diff": 0.0
+    }
+  }
+}

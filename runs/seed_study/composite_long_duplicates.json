@@ -1,0 +1,268 @@
+{
+ "runs": [
+  {
+   "run": "composite-l18-x16-b8-h3e-1-steps2048-seed0",
+   "latents": 8192,
+   "hidden_units": 16384,
+   "nonzeros_in_C": 134218,
+   "hidden_units_unused": 2318,
+   "hidden_units_that_are_some_latents_top_unit": 6163,
+   "latents_sharing_their_top_unit": 0.328857421875,
+   "top_share_quantiles": {
+    "0.05": 0.04064342073273426,
+    "0.25": 0.25225909312029227,
+    "0.5": 0.4469666679327955,
+    "0.75": 0.6418788230874207,
+    "0.95": 0.9986032692416877
+   },
+   "nearest_neighbour_quantiles": {
+    "0.05": 0.03199071604758501,
+    "0.25": 0.05826164502650499,
+    "0.5": 0.13307178020477295,
+    "0.75": 0.8154156804084778,
+    "0.95": 0.9996429711580277
+   },
+   "same_top_unit_as_nearest_neighbour_all": 0.27392578125,
+   "abs_cosine_with_identity_quantiles": {
+    "0.05": 0.00029787449319996736,
+    "0.25": 0.002342097810830011,
+    "0.5": 0.007264280547931211,
+    "0.75": 0.020467797121426802,
+    "0.95": 0.03144817586791508
+   },
+   "share_with_identity_cosine_above_0.5": 0.0,
+   "levels": {
+    "0.8": {
+     "has_duplicate": 0.25390625,
+     "negative_among_duplicate_pairs": 0.5044183949504057,
+     "same_top_unit_among_duplicates": 0.926923076923077,
+     "same_top_unit_among_non_duplicates": 0.05170157068062827,
+     "top_share_median_duplicates": 0.7826648468899751,
+     "top_share_median_non_duplicates": 0.3766492044046239,
+     "groups": 6487,
+     "distinct_share": 0.7918701171875,
+     "largest_group": 54,
+     "group_size_counts": {
+      "1": 6112,
+      "2": 180,
+      "3": 56,
+      "4": 26,
+      "5+": 113
+     }
+    },
+    "0.9": {
+     "has_duplicate": 0.2205810546875,
+     "negative_among_duplicate_pairs": 0.5053834322127005,
+     "same_top_unit_among_duplicates": 0.9518539014941892,
+     "same_top_unit_among_non_duplicates": 0.08206734534064213,
+     "top_share_median_duplicates": 0.8237728609714656,
+     "top_share_median_non_duplicates": 0.38314525239296726,
+     "groups": 6718,
+     "distinct_share": 0.820068359375,
+     "largest_group": 53,
+     "group_size_counts": {
+      "1": 6385,
+      "2": 163,
+      "3": 37,
+      "4": 24,
+      "5+": 109
+     }
+    },
+    "0.95": {
+     "has_duplicate": 0.183837890625,
+     "negative_among_duplicate_pairs": 0.5034632622572321,
+     "same_top_unit_among_duplicates": 0.9674634794156707,
+     "same_top_unit_among_non_duplicates": 0.11770864492970386,
+     "top_share_median_duplicates": 0.873120135524643,
+     "top_share_median_non_duplicates": 0.3903119068280459,
+     "groups": 6964,
+     "distinct_share": 0.85009765625,
+     "largest_group": 52,
+     "group_size_counts": {
+      "1": 6686,
+      "2": 126,
+      "3": 34,
+      "4": 24,
+      "5+": 94
+     }
+    }
+   }
+  },
+  {
+   "run": "composite-l18-x16-b8-h3e-1-steps2048-seed1",
+   "latents": 8192,
+   "hidden_units": 16384,
+   "nonzeros_in_C": 134218,
+   "hidden_units_unused": 2668,
+   "hidden_units_that_are_some_latents_top_unit": 6117,
+   "latents_sharing_their_top_unit": 0.3402099609375,
+   "top_share_quantiles": {
+    "0.05": 0.039467923454031814,
+    "0.25": 0.26125892942617024,
+    "0.5": 0.4524197197407477,
+    "0.75": 0.65507721030242,
+    "0.95": 0.9894638559569241
+   },
+   "nearest_neighbour_quantiles": {
+    "0.05": 0.03235148023813963,
+    "0.25": 0.0622751209884882,
+    "0.5": 0.1462794691324234,
+    "0.75": 0.8466712236404419,
+    "0.95": 0.9989241898059845
+   },
+   "same_top_unit_as_nearest_neighbour_all": 0.290771484375,
+   "abs_cosine_with_identity_quantiles": {
+    "0.05": 0.0003737039076719095,
+    "0.25": 0.002681566362706122,
+    "0.5": 0.007935012178173512,
+    "0.75": 0.021837092509320765,
+    "0.95": 0.031869015044793725
+   },
+   "share_with_identity_cosine_above_0.5": 0.0,
+   "levels": {
+    "0.8": {
+     "has_duplicate": 0.264404296875,
+     "negative_among_duplicate_pairs": 0.4977125593439793,
+     "same_top_unit_among_duplicates": 0.9422899353647276,
+     "same_top_unit_among_non_duplicates": 0.05658811815466313,
+     "top_share_median_duplicates": 0.7632893376545051,
+     "top_share_median_non_duplicates": 0.37744808332060886,
+     "groups": 6448,
+     "distinct_share": 0.787109375,
+     "largest_group": 53,
+     "group_size_counts": {
+      "1": 6026,
+      "2": 209,
+      "3": 59,
+      "4": 35,
+      "5+": 119
+     }
+    },
+    "0.9": {
+     "has_duplicate": 0.2244873046875,
+     "negative_among_duplicate_pairs": 0.5010897768552154,
+     "same_top_unit_among_duplicates": 0.9651984774333877,
+     "same_top_unit_among_non_duplicates": 0.0955454116165591,
+     "top_share_median_duplicates": 0.8041569707531625,
+     "top_share_median_non_duplicates": 0.386441540384357,
+     "groups": 6697,
+     "distinct_share": 0.8175048828125,
+     "largest_group": 53,
+     "group_size_counts": {
+      "1": 6353,
+      "2": 155,
+      "3": 50,
+      "4": 31,
+      "5+": 108
+     }
+    },
+    "0.95": {
+     "has_duplicate": 0.185546875,
+     "negative_among_duplicate_pairs": 0.5009679821295607,
+     "same_top_unit_among_duplicates": 0.9815789473684211,
+     "same_top_unit_among_non_duplicates": 0.13339328537170264,
+     "top_share_median_duplicates": 0.8513035800458586,
+     "top_share_median_non_duplicates": 0.39635433942254,
+     "groups": 6956,
+     "distinct_share": 0.84912109375,
+     "largest_group": 33,
+     "group_size_counts": {
+      "1": 6672,
+      "2": 117,
+      "3": 46,
+      "4": 25,
+      "5+": 96
+     }
+    }
+   }
+  },
+  {
+   "run": "composite-l18-x16-b8-h3e-1-steps2048-seed2",
+   "latents": 8192,
+   "hidden_units": 16384,
+   "nonzeros_in_C": 134218,
+   "hidden_units_unused": 2562,
+   "hidden_units_that_are_some_latents_top_unit": 6146,
+   "latents_sharing_their_top_unit": 0.3402099609375,
+   "top_share_quantiles": {
+    "0.05": 0.03958537684017948,
+    "0.25": 0.26350216878891336,
+    "0.5": 0.4500601542050794,
+    "0.75": 0.6416010375577161,
+    "0.95": 0.9939888231697463
+   },
+   "nearest_neighbour_quantiles": {
+    "0.05": 0.03111268412321806,
+    "0.25": 0.06076877657324076,
+    "0.5": 0.14883756637573242,
+    "0.75": 0.8061686456203461,
+    "0.95": 0.9986646771430969
+   },
+   "same_top_unit_as_nearest_neighbour_all": 0.286865234375,
+   "abs_cosine_with_identity_quantiles": {
+    "0.05": 0.0003795758244404493,
+    "0.25": 0.0027297342992316613,
+    "0.5": 0.008065191489574373,
+    "0.75": 0.020622191922424253,
+    "0.95": 0.03177012049066641
+   },
+   "share_with_identity_cosine_above_0.5": 0.0,
+   "levels": {
+    "0.8": {
+     "has_duplicate": 0.252197265625,
+     "negative_among_duplicate_pairs": 0.5087522441651705,
+     "same_top_unit_among_duplicates": 0.936108422071636,
+     "same_top_unit_among_non_duplicates": 0.06790728044400914,
+     "top_share_median_duplicates": 0.7471574946470784,
+     "top_share_median_non_duplicates": 0.38871845732807564,
+     "groups": 6532,
+     "distinct_share": 0.79736328125,
+     "largest_group": 45,
+     "group_size_counts": {
+      "1": 6126,
+      "2": 195,
+      "3": 68,
+      "4": 32,
+      "5+": 111
+     }
+    },
+    "0.9": {
+     "has_duplicate": 0.21728515625,
+     "negative_among_duplicate_pairs": 0.5111934977898189,
+     "same_top_unit_among_duplicates": 0.9584269662921349,
+     "same_top_unit_among_non_duplicates": 0.10043668122270742,
+     "top_share_median_duplicates": 0.7860474105339368,
+     "top_share_median_non_duplicates": 0.3943680797456242,
+     "groups": 6771,
+     "distinct_share": 0.8265380859375,
+     "largest_group": 28,
+     "group_size_counts": {
+      "1": 6412,
+      "2": 171,
+      "3": 52,
+      "4": 31,
+      "5+": 105
+     }
+    },
+    "0.95": {
+     "has_duplicate": 0.1771240234375,
+     "negative_among_duplicate_pairs": 0.5150936186473061,
+     "same_top_unit_among_duplicates": 0.9738111647139903,
+     "same_top_unit_among_non_duplicates": 0.13900014834594274,
+     "top_share_median_duplicates": 0.8409471253172693,
+     "top_share_median_non_duplicates": 0.4016518692220523,
+     "groups": 7037,
+     "distinct_share": 0.8590087890625,
+     "largest_group": 27,
+     "group_size_counts": {
+      "1": 6741,
+      "2": 141,
+      "3": 43,
+      "4": 20,
+      "5+": 92
+     }
+    }
+   }
+  }
+ ]
+}
