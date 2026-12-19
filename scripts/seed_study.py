@@ -95,7 +95,8 @@ def main():
     ap.add_argument("--nulls", type=int, default=0)
     ap.add_argument("--thetas", type=float, nargs="*", default=None,
                     help="thresholds at which sets and subspace metrics are computed")
-    ap.add_argument("--subsamples", type=int, default=10)
+    ap.add_argument("--subsamples", type=int, default=5,
+                    help="random size-matched subsamples per ordered run pair (20 pairs for 5 runs)")
     ap.add_argument("--no-hungarian", action="store_true")
     ap.add_argument("--spectra", action="store_true", help="per-latent eigenvalue effective rank (bilinear)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -107,6 +108,8 @@ def main():
     from seedstab import study
     from seedstab import subspace as ss
     from seedstab.forms import Bilinear, forms_chunk
+
+    study.DEVICE = args.device
 
     t0 = time.time()
     configs = [json.loads((p / "config.json").read_text()) for p in args.runs]

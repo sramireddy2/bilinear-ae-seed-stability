@@ -76,11 +76,15 @@ def global_similarity(grams: dict, n_runs: int, sim_h_topk: int | None = 1024) -
     return rows
 
 
+# Device for the eigendecompositions of the set Grams (the full Grams stay on the CPU).
+DEVICE = "cpu"
+
+
 def _unit(g_aa: Tensor, g_sa: Tensor, da: Tensor, ds: Tensor, ia: Tensor, is_: Tensor) -> tuple[Tensor, Tensor]:
     """Grams of unit-normalised latents restricted to index sets (anchor ia, other is_)."""
     na, ns = da[ia].clamp_min(1e-30).sqrt(), ds[is_].clamp_min(1e-30).sqrt()
-    return (g_aa[ia][:, ia] / (na[:, None] * na[None, :]),
-            g_sa[is_][:, ia] / (ns[:, None] * na[None, :]))
+    return ((g_aa[ia][:, ia] / (na[:, None] * na[None, :])).to(DEVICE),
+            (g_sa[is_][:, ia] / (ns[:, None] * na[None, :])).to(DEVICE))
 
 
 def ev_curves(grams: dict, sets: dict, n_runs: int, ranks: list[int], *, size: int | None = None,
@@ -107,7 +111,7 @@ def ev_curves(grams: dict, sets: dict, n_runs: int, ranks: list[int], *, size: i
     acc: dict[str, list[Tensor]] = {}
 
     def add(label, curve):
-        acc.setdefault(label, []).append(curve[idx])
+        acc.setdefault(label, []).append(curve.cpu()[idx])
 
     for a, s in pairs:
         da, ds = grams[(a, a)].diag(), grams[(s, s)].diag()
