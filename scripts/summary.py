@@ -21,7 +21,7 @@ def main():
         rec = json.loads(path.read_text())
         res = rec["result"]
         print(f"\n=== {rec['name']}: {rec['kind']}, {rec['n_runs']} runs, tags {rec['tags']}, "
-              f"{'|cosine|' if rec['absolute_cosine'] else 'cosine'}, commit {rec['commit'][:7]}")
+              f"{'|cosine|' if rec['absolute_cosine'] else 'cosine'}{', CENTRED' if rec.get('centered') else ''}, commit {rec['commit'][:7]}")
         print("  theta   stable          unstable        mean p_hat" + "".join(f"   | {n}: stable, unstable" for n in rec["nulls"]))
         for theta in (0.3, 0.4, 0.49, 0.5, 0.6, 0.7, 0.8, 0.9):
             r = row_at(res["stability"], theta)
@@ -30,6 +30,23 @@ def main():
                 nr = row_at(null["stability"], theta)
                 line += f"   | {nr['stable']['mean']:.3f}, {nr['unstable']['mean']:.3f}"
             print(line)
+        if "stability_mutual" in res:
+            print("  one-to-one (mutual) matching, stable / unstable: " + "; ".join(
+                f"{t}: {row_at(res['stability_mutual'], t)['stable']['mean']:.3f} / {row_at(res['stability_mutual'], t)['unstable']['mean']:.3f}"
+                for t in (0.3, 0.49, 0.7, 0.9)))
+        if "stability_hungarian" in res:
+            print("  optimal one-to-one (Hungarian) matching, stable / unstable: " + "; ".join(
+                f"{t}: {row_at(res['stability_hungarian'], t)['stable']['mean']:.3f} / {row_at(res['stability_hungarian'], t)['unstable']['mean']:.3f}"
+                for t in (0.3, 0.49, 0.7, 0.9)))
+        if "redundancy" in res:
+            rd = res["redundancy"]
+            print(f"  redundancy: mean cosine between different latents within a run {rd['within_mean']['mean']:.3f}, across runs {rd['cross_mean']['mean']:.3f}; "
+                  f"nearest neighbour within own run, quantiles {({k: round(v, 3) for k, v in rd['within_nn_quantiles'].items()})}; "
+                  f"share whose cross-run best match beats it {rd['cross_beats_within']['mean']:.3f}")
+            if "has_duplicate@0.9" in rd:
+                print("  near-duplicates within a run: " + "; ".join(
+                    f"cosine >= {lv}: {rd[f'has_duplicate@{lv}']['mean']:.3f} of latents have one, {rd[f'distinct_share@{lv}']['mean']:.3f} distinct after merging"
+                    for lv in (0.7, 0.9, 0.95)))
         g = res["global_similarity"]
         keys = [k for k in g[0] if k not in ("a", "s")]
         print("  global similarity over run pairs: " + "; ".join(

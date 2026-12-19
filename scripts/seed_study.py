@@ -68,7 +68,7 @@ def untrained(config: dict, seed: int, masked: bool):
     return ae
 
 
-def analyse(grams, n, absolute, *, ranks, primary_thetas, subsamples, hungarian, sim_h_topk):
+def analyse(grams, n, absolute, *, ranks, primary_thetas, subsamples, hungarian, sim_h_topk, hungarian_all=False):
     from seedstab import study
     best = study.best_matches(grams, n, absolute)
     out = {"stability": study.stability_table(best, sorted(THETAS)),
@@ -78,6 +78,8 @@ def analyse(grams, n, absolute, *, ranks, primary_thetas, subsamples, hungarian,
            "best_match_quantiles": study.null_calibration(best, quantiles=(0.05, 0.25, 0.5, 0.75, 0.95))}
     if hungarian:
         out["hungarian_vs_max"] = study.hungarian_check(grams, n, absolute, primary_thetas)
+    if hungarian_all:
+        out["stability_hungarian"] = study.stability_table(study.best_matches_hungarian(grams, n, absolute), sorted(THETAS))
     out["by_theta"] = {}
     for theta in primary_thetas:
         sets = study.sets_at(best, theta)
@@ -100,6 +102,8 @@ def main():
     ap.add_argument("--subsamples", type=int, default=5,
                     help="random size-matched subsamples per ordered run pair (20 pairs for 5 runs)")
     ap.add_argument("--no-hungarian", action="store_true")
+    ap.add_argument("--hungarian-all", action="store_true",
+                    help="stability table under optimal one-to-one matching for every pair of runs (slow)")
     ap.add_argument("--spectra", action="store_true", help="per-latent eigenvalue effective rank (bilinear)")
     ap.add_argument("--center", action="store_true",
                     help="unit-normalise the latents and subtract each run's mean latent before everything else")
@@ -135,7 +139,7 @@ def main():
     print(f"grams for {n} runs: {time.time() - t0:.0f}s", flush=True)
     result, best = analyse(grams, n, absolute, ranks=ranks, primary_thetas=primary,
                            subsamples=args.subsamples, hungarian=not args.no_hungarian,
-                           sim_h_topk=1024)
+                           sim_h_topk=1024, hungarian_all=args.hungarian_all)
     tensors = {f"best_match/run{a}": b.float() for a, b in best.items()}
     for theta in primary:
         for a, sset in study.sets_at(best, theta).items():

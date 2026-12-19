@@ -36,6 +36,23 @@ def best_matches_mutual(grams: dict, n_runs: int, absolute: bool) -> dict[int, T
                             for s in range(n_runs) if s != a]) for a in range(n_runs)}
 
 
+def best_matches_hungarian(grams: dict, n_runs: int, absolute: bool) -> dict[int, Tensor]:
+    """As `best_matches`, with the optimal one-to-one assignment between each pair of runs
+    (maximum total cosine). Unlike mutual matching, two near-duplicate latents in one run
+    can each be paired with one of two near-duplicates in the other."""
+    import numpy as np
+    from scipy.optimize import linear_sum_assignment
+    rows_out = {a: {} for a in range(n_runs)}
+    for a in range(n_runs):
+        for s in range(a + 1, n_runs):
+            c = cos_matrix(grams, a, s, absolute).double().cpu().numpy()
+            r, col = linear_sum_assignment(c, maximize=True)
+            va, vs = np.full(c.shape[0], -1.0), np.full(c.shape[1], -1.0)
+            va[r], vs[col] = c[r, col], c[r, col]
+            rows_out[a][s], rows_out[s][a] = torch.from_numpy(va), torch.from_numpy(vs)
+    return {a: torch.stack([rows_out[a][s] for s in range(n_runs) if s != a]) for a in range(n_runs)}
+
+
 def center_grams(grams: dict, n_runs: int) -> dict:
     """Grams of the latents after each is scaled to unit norm and the run's mean latent is
     subtracted. Removes any component shared by all latents of a run (for bilinear forms,
@@ -75,10 +92,24 @@ def redundancy(grams: dict, n_runs: int, absolute: bool) -> dict:
                 cs = cos_matrix(grams, a, s, absolute).double()
                 cross.append(cs.mean().item())
                 beats.append((cs.max(1).values > nn).double().mean().item())
-    nn_all = torch.cat(nn_all)
-    return {"within_nn_quantiles": {str(q.item()): v.item() for q, v in zip(qs, torch.quantile(nn_all, qs))},
-            "within_mean": _mean_sd(within), "cross_mean": _mean_sd(cross),
-            "cross_beats_within": _mean_sd(beats)}
+    out = {"within_nn_quantiles": {str(q.item()): v.item() for q, v in zip(qs, torch.quantile(torch.cat(nn_all), qs))},
+           "within_mean": _mean_sd(within), "cross_mean": _mean_sd(cross),
+           "cross_beats_within": _mean_sd(beats)}
+    # near-duplicates: latents with another latent of the same run above a cosine level, and
+    # the number of distinct latents left when such pairs are merged (connected components)
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    for level in (0.7, 0.9, 0.95):
+        out[f"has_duplicate@{level}"] = _mean_sd([(nn >= level).double().mean().item() for nn in nn_all])
+        comps = []
+        for a in range(n_runs):
+            c = cos_matrix(grams, a, a, absolute)
+            i, j = (t.cpu() for t in torch.nonzero(c >= level, as_tuple=True))
+            k = c.shape[0]
+            comps.append(connected_components(coo_matrix((torch.ones(len(i)).numpy(), (i.numpy(), j.numpy())), shape=(k, k)),
+                                              directed=False)[0] / k)
+        out[f"distinct_share@{level}"] = _mean_sd(comps)
+    return out
 
 
 def _mean_sd(vals: list[float]) -> dict[str, float]:

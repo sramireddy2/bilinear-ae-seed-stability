@@ -157,3 +157,27 @@ def test_mutual_matching_stops_many_to_one():
     from seedstab import stability as st
     assert (st.best_match(cos) >= 0.7).sum() == 3
     assert (st.mutual_best_match(cos) >= 0.7).sum() == 1
+
+
+def test_hungarian_pairs_duplicates_and_redundancy_counts_them():
+    """Run A and run B each hold the same 10 features twice (near-duplicates) plus 10
+    unrelated latents. Max-matching and optimal one-to-one matching both find all 20
+    duplicated latents; mutual matching finds only about half of them. The redundancy
+    report sees the duplicates."""
+    g = torch.Generator().manual_seed(3)
+    feats = _unit(torch.randn(10, D, generator=g))
+
+    def run():
+        dup = torch.cat([feats, feats])
+        return torch.cat([_unit(dup + 0.005 * torch.randn(20, D, generator=g)), _unit(torch.randn(10, D, generator=g))])
+
+    X = [run(), run()]
+    grams = {(a, s): X[a] @ X[s].T for a in range(2) for s in range(2)}
+    at = lambda best: (best[0][0][:20] >= 0.7).sum().item()
+    assert at(study.best_matches(grams, 2, False)) == 20
+    assert at(study.best_matches_hungarian(grams, 2, False)) == 20
+    assert at(study.best_matches_mutual(grams, 2, False)) < 16
+    assert (study.best_matches_hungarian(grams, 2, False)[0][0][20:] < 0.7).all()
+    red = study.redundancy(grams, 2, False)
+    assert abs(red["has_duplicate@0.95"]["mean"] - 20 / 30) < 1e-9
+    assert abs(red["distinct_share@0.95"]["mean"] - 20 / 30) < 1e-9      # 10 merged features + 10 singletons
