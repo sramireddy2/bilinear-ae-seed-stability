@@ -52,6 +52,10 @@ def one_run(path, device):
     top_val, top_unit = contrib.max(1)
     top_share = top_val / contrib.sum(1).clamp_min(1e-30)
     same_top = top_unit == top_unit[nn_idx]
+    # cosine of each form with the identity (the form that reads ||x||^2, a constant when the
+    # activations are normalised): tr(W_i) / (||W_i||_F sqrt(d)), tr(W_i) = sum_j C_ij (l_j . r_j)
+    trace = C @ (L * R).sum(1)
+    cos_identity = (trace / (g.diag().double().clamp_min(1e-30).sqrt() * L.shape[1] ** 0.5)).abs()
     counts = torch.bincount(top_unit, minlength=C.shape[1])
     shares_top = counts[top_unit] > 1
 
@@ -62,6 +66,8 @@ def one_run(path, device):
            "top_share_quantiles": {str(q): torch.quantile(top_share, q).item() for q in (0.05, 0.25, 0.5, 0.75, 0.95)},
            "nearest_neighbour_quantiles": {str(q): torch.quantile(nn_abs, q).item() for q in (0.05, 0.25, 0.5, 0.75, 0.95)},
            "same_top_unit_as_nearest_neighbour_all": same_top.double().mean().item(),
+           "abs_cosine_with_identity_quantiles": {str(q): torch.quantile(cos_identity, q).item() for q in (0.05, 0.25, 0.5, 0.75, 0.95)},
+           "share_with_identity_cosine_above_0.5": (cos_identity > 0.5).double().mean().item(),
            "levels": {}}
     for level in (0.8, 0.9, 0.95):
         dup = nn_abs >= level
@@ -99,6 +105,8 @@ def main():
               f"top share quantiles {({k: round(v, 3) for k, v in r['top_share_quantiles'].items()})}")
         print(f"  nearest neighbour |cosine| quantiles {({k: round(v, 3) for k, v in r['nearest_neighbour_quantiles'].items()})}; "
               f"same top unit as nearest neighbour (all latents) {r['same_top_unit_as_nearest_neighbour_all']:.3f}")
+        print(f"  |cosine| with the identity form, quantiles {({k: round(v, 3) for k, v in r['abs_cosine_with_identity_quantiles'].items()})}; "
+              f"share above 0.5: {r['share_with_identity_cosine_above_0.5']:.3f}")
         for lv, d in r["levels"].items():
             print(f"  level {lv}: {d['has_duplicate']:.3f} have a duplicate; negative cosine in {d['negative_among_duplicate_pairs']:.3f} of pairs; "
                   f"same top unit {d['same_top_unit_among_duplicates']:.3f} (others {d['same_top_unit_among_non_duplicates']:.3f}); "

@@ -198,6 +198,12 @@ def test_duplicates_cli(tmp_path):
     assert abs(lv["has_duplicate"] - 3 / 24) < 1e-9
     assert abs(lv["negative_among_duplicate_pairs"] - 4 / 6) < 1e-9      # ordered pairs (0,1),(1,0),(1,2),(2,1) of 6
     assert lv["same_top_unit_among_duplicates"] == 1.0
+    # identity cosine against explicit forms
+    from seedstab.forms import Bilinear, explicit_forms
+    W = explicit_forms(Bilinear.from_ae(ae)).double()
+    W = (W + W.transpose(1, 2)) / 2
+    direct = (torch.einsum("kii->k", W) / (W.flatten(1).norm(dim=1) * 16 ** 0.5)).abs()
+    assert abs(torch.quantile(direct, 0.5).item() - r["abs_cosine_with_identity_quantiles"]["0.5"]) < 1e-5
 
 
 @pytest.mark.parametrize("kind,kw", [("composite", dict(d_hidden=32, d_latent=24, tiles=4, hoyer=0.3)),
