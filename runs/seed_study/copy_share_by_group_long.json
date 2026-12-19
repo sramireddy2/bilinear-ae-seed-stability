@@ -1,0 +1,30 @@
+{
+ "composite_3seeds": {
+  "0.49": {
+   "stable_with_copy_0.9": 0.4617356183000902,
+   "unstable_with_copy_0.9": 0.02286060470802173,
+   "median_within_nn_stable": 0.8694265683492025,
+   "median_within_nn_unstable": 0.12614280978838602
+  },
+  "0.7": {
+   "stable_with_copy_0.9": 0.5604461058591941,
+   "unstable_with_copy_0.9": 0.08098714505902795,
+   "median_within_nn_stable": 0.9345884919166565,
+   "median_within_nn_unstable": 0.16673247516155243
+  }
+ },
+ "composite_long": {
+  "0.49": {
+   "stable_with_copy_0.9": 0.31704431990270904,
+   "unstable_with_copy_0.9": 0.02048188103379717,
+   "median_within_nn_stable": 0.26118414600690204,
+   "median_within_nn_unstable": 0.08375438302755356
+  },
+  "0.7": {
+   "stable_with_copy_0.9": 0.40537509502707514,
+   "unstable_with_copy_0.9": 0.054176526533419124,
+   "median_within_nn_stable": 0.5856492122014364,
+   "median_within_nn_unstable": 0.0873558297753334
+  }
+ }
+}

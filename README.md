@@ -31,6 +31,7 @@ scripts/          extract_eval.py, extract_train.py, cache_head.py   activation 
                   characterise.py, duplicates.py, ablate_sets.py    what the stable and unstable sets are
                   examples.py                                       top-activating tokens for random latents
                   posthoc.py, train_sae.py                          matched-L0 curves, fair-baseline SAEs
+                  filter_eval.py, long_table.py, ablate_table.py    training-length check and summary tables
                   plots.py                                          figures from the JSON records
 infra/gpu_run.sh  every GPU stage, re-runnable; infra/extra_studies*.sh are the follow-up analyses
 figures/          the figures used in the write-up
@@ -49,7 +50,7 @@ git -C third_party/manifolds checkout 9521b897496b0287af0203415dbc127b4b74ca66
 pip install -r requirements.txt        # analysis only (CPU is enough for the tests)
 python -m pytest tests -q
 
-# on a GPU machine (one 48 GB GPU, 32 GB RAM, about 150 GB disk); about 6 GPU-hours in all
+# on a GPU machine (one 48 GB GPU, 32 GB RAM, about 150 GB disk); about 9 GPU-hours in all
 bash infra/gpu_run.sh setup
 bash infra/gpu_run.sh phase0      # caches, held-out set, reproduction runs
 bash infra/gpu_run.sh phase1      # five seeds of each model, seed study
@@ -58,12 +59,19 @@ bash infra/gpu_run.sh phase2b     # two more seeds for every phase 2 setting
 bash infra/gpu_run.sh phase0b     # training-length sweep
 bash infra/gpu_run.sh examples
 bash infra/extra_studies2.sh && bash infra/extra_studies3.sh && bash infra/extra_studies4.sh
+bash infra/gpu_run.sh long        # three seeds of each model at the paper's 2,048 steps (needs 12 GB of swap, see below)
+bash infra/gpu_run.sh long0       # the other two bilinear variants at 2,048 steps
 
 # anywhere, from the JSON records
 python scripts/summary.py runs/seed_study
 python scripts/phase2_table.py runs
+python scripts/ablate_table.py runs/seed_study
+python scripts/long_table.py runs
 python scripts/plots.py runs figures
+python scripts/build_page.py              # WRITEUP.md as one web page under page/
 ```
 
-Run one GPU stage at a time: the dataset stream used during extraction holds about 24 GB of
-host memory.
+Run one GPU stage at a time: the dataset stream used during extraction holds 24 to 26 GB of
+host memory. On a 32 GB machine add a swap file before extracting the larger cache
+(`sudo fallocate -l 12G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile &&
+sudo swapon /swapfile`), and remove it afterwards.

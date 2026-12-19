@@ -1,11 +1,12 @@
 # Results
 
-Updated 2026-12-19. All three phases are complete. Every number below comes from a JSON
-record under `runs/` that carries the commit hash, configuration and seed; the short
-version with figures is in `WRITEUP.md`.
+Updated 2026-12-19. All phases are complete. Every number below comes from a JSON record
+under `runs/` that carries the commit hash, configuration and seed; the short version with
+figures is in `WRITEUP.md`.
 
-Contents: Phase 0 (reproduction), Phase 1 (seed reproducibility), Phase 2 (sparsity-matched
-comparison), predictions scored, checks on the method.
+Contents: Phase 0 (reproduction), Phase 1 (seed reproducibility at the default training
+length), the same at the paper's training length, Phase 2 (sparsity-matched comparison),
+predictions scored, checks on the method.
 
 ## Phase 0: reproduction of the paper's numbers
 
@@ -281,6 +282,67 @@ the labels, so this is an impression and not a measurement.
 - TopK, stable: single-token or token-in-context features. TopK, unstable: four of ten
   never or almost never fire; the rest are weak or partial matches (best cosine 0.45 to 0.68)
   with recognisable patterns.
+
+## Phase 1 at the paper's training length (2,048 steps)
+
+The main study above uses the released default of 1,024 steps. The paper's appendix lists
+2,048. To see whether the Phase 1 findings depend on that, three seeds of each model were
+trained for 2,048 steps on a larger cache (17.8M tokens, extracted with the authors'
+command from the same stream) and analysed the same way. With three seeds a latent is
+stable if it reappears in both other seeds, which is an easier bar than four of four, so
+the first three default-length seeds were re-analysed as a three-seed study for a like
+for like comparison. Scores are on the 248,837 held-out tokens that share no sequence with
+either cache (six of the 1,024 held-out sequences appear in the larger cache and were
+dropped). Records: `runs/long/`, `runs/seed_study/*_long*`, `runs/seed_study/*_3seeds*`,
+`runs/long_summary.json`. ± is the standard deviation over the three seeds.
+
+| | Bilinear, 1,024 steps | Bilinear, 2,048 steps | TopK, 1,024 steps | TopK, 2,048 steps |
+| --- | --- | --- | --- | --- |
+| Held-out product NMSE | 0.4033 ± 0.0007 | 0.3779 ± 0.0008 | 0.3169 ± 0.0004 | 0.2920 ± 0.0004 |
+| Stable at 0.49, any match | 0.613 ± 0.005 | 0.654 ± 0.008 | 0.662 ± 0.005 | 0.838 ± 0.002 |
+| Stable at 0.7, any match | 0.374 ± 0.003 | 0.404 ± 0.009 | 0.402 ± 0.001 | 0.577 ± 0.002 |
+| Unstable at 0.7 | 0.462 ± 0.008 | 0.407 ± 0.007 | 0.450 ± 0.002 | 0.261 ± 0.003 |
+| Stable at 0.7, near-copies (≥ 0.9) merged | 0.260 ± 0.003 | 0.317 ± 0.002 | 0.402 | 0.577 |
+| Stable at 0.7, optimal one-to-one | 0.251 ± 0.002 | 0.320 ± 0.001 | 0.368 ± 0.001 | 0.536 ± 0.002 |
+| Stable at 0.7, mutual best match | 0.154 | 0.234 | 0.377 | 0.545 |
+| Latents with a near-copy (≥ 0.9) in their own run | 30.3% | 22.1% | 0.0% | 0.0% |
+| Share of stable latents (0.7) that have a near-copy | 56% | 40% | 0% | 0% |
+| Hidden units that no latent reads | 7,276 to 7,397 | 2,318 to 2,668 | n/a | n/a |
+| TopK latents that never fire on held-out tokens | n/a | n/a | 496 to 519 | 33 to 39 |
+
+What changes with twice the training:
+
+- **The SAE becomes much more stable, the bilinear model a little.** At 0.7 the SAE's
+  stable fraction rises from 0.40 to 0.58 and the bilinear model's from 0.37 to 0.40 (0.26
+  to 0.32 with near-copies merged). The SAE is ahead at every threshold from 0.3 to 0.9 at
+  this length. At the rank-one-equivalent pair (bilinear at 0.49, SAE at 0.7) the two are
+  about level: 0.65, or 0.59 with near-copies merged, against 0.58.
+- **Near-copies recede, slowly.** 22% of bilinear latents against 30%, and the unused
+  hidden units fall from about 7,300 to about 2,500 of 16,384. The authors' released
+  model (64M to 134M tokens) has 1.5% and 367.
+- **Most of the SAE's dead latents come alive** (about 500 to about 35), which is probably
+  part of its stability gain: at the default length the unstable SAE latents were the
+  weakly trained ones.
+
+What does not change, the ablation (θ = 0.7, first 65,536 held-out tokens, three seeds;
+random sets of the same size in brackets):
+
+| | Bilinear, 1,024 steps | Bilinear, 2,048 steps | TopK, 1,024 steps | TopK, 2,048 steps |
+| --- | --- | --- | --- | --- |
+| All latents | 0.407 | 0.381 | 0.319 | 0.294 |
+| Stable set only | 0.906 ± 0.024 (0.745) | 0.882 ± 0.001 (0.733) | 0.539 ± 0.005 (0.819) | 0.458 ± 0.001 (0.666) |
+| Unstable set only | 0.522 ± 0.013 (0.688) | 0.549 ± 0.003 (0.719) | 0.957 ± 0.002 (0.766) | 0.976 ± 0.001 (0.895) |
+| Stable set removed | 0.475 ± 0.014 (0.593) | 0.475 ± 0.002 (0.601) | 0.907 ± 0.002 (0.657) | 0.931 ± 0.000 (0.776) |
+| Unstable set removed | 0.843 ± 0.015 (0.646) | 0.792 ± 0.012 (0.612) | 0.443 ± 0.002 (0.713) | 0.366 ± 0.004 (0.514) |
+| Share of latents in the stable / unstable set | 37% / 46% | 40% / 41% | 40% / 45% | 58% / 26% |
+
+At the paper's length the stable 40% of bilinear latents still reconstruct almost nothing
+on their own (0.88, worse than a random 40% at 0.73) and the unstable 41% still carry most
+of the reconstruction (0.55 against 0.72). The finding of Phase 1 section 4 is not an
+artefact of the short training.
+
+Not repeated at this length: the subspace analysis, the characterisation table, the
+examples, the nulls (untrained and random-weights controls), and Phase 2.
 
 ## Phase 2: comparison at matched sparsity
 

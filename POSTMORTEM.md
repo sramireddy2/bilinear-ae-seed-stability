@@ -35,17 +35,22 @@ would do differently.
 
 ## What I would do differently
 
-- Extract a training cache large enough for a run at twice the default length before
-  anything else. The reproduction gap in Phase 0 points at training length, and the cache
-  size is the only reason it was not tested directly.
-- Run the seed study at the paper's full training length for at least three seeds, since
-  the duplicate latents appear to be a short-training effect.
+- Extract a training cache large enough for the paper's training length before anything
+  else. The reproduction gap in Phase 0 pointed at training length on the first day. The
+  direct test (a larger cache, three seeds at 2,048 steps) was only run at the very end,
+  and it closed the gap and changed the headline comparison. The main five-seed study
+  should have been at 2,048 steps.
+- Check the memory guard against the largest job before relying on it: the guard installed
+  after the freeze killed the second extraction at 26 GB, which cost ten minutes and needed
+  a swap file.
 - Put the duplicate count and the reconstruction error next to every stability number from
   the start.
 
 ## Open items
 
-- The Phase 0 gap for retrained bilinear models (5% to 9%) is explained only by a trend,
-  not by a matching run.
+- No seed study at the released model's training length (64M to 134M tokens), where
+  near-copy latents have almost disappeared.
+- Why the paper's Fig. 4 numbers reproduce with the bilinear models at 2,048 steps and the
+  TopK baseline at 1,024. A question for the authors.
 - What the collapsed forms of the random-weights control are.
-- Whether the unstable, high-variance bilinear latents become stable with longer training.
+- Whether a bilinear model trained with a hard sparsity constraint closes the matched-L0 gap.
