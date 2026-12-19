@@ -5,6 +5,7 @@
 #   bash infra/gpu_run.sh phase0    # caches, evaluation set, reproduction runs, gate table
 #   bash infra/gpu_run.sh phase1    # seed study runs + analysis
 #   bash infra/gpu_run.sh phase2    # sparsity sweeps, fair-baseline SAEs, L0 curves
+#   bash infra/gpu_run.sh phase2b   # two more seeds for every Phase 2 setting
 #   bash infra/gpu_run.sh phase0b   # training-length check on the Phase 0 gap
 #   bash infra/gpu_run.sh examples  # example tokens for stable and unstable latents
 #
@@ -171,6 +172,41 @@ phase2)
   $PY "$REPO/scripts/table.py" "$RUNS/phase2" | tee "$RUNS/phase2/table.txt"
   log "phase2 done"
   ;;
+phase2b)
+  # Seeds 1 and 2 for every Phase 2 setting, so each number has a mean and a spread over
+  # three seeds. (TopK k=32 and composite alpha=0.3 already have seeds 1-4 from phase 1.)
+  best=$($PY "$REPO/scripts/table.py" --best-lr "$W" standard 32)
+  log "phase2b: standard TopK learning rate $best (chosen in phase 2 on seed 0)"
+  names=()
+  for s in 1 2; do
+    for k in 16 64 128; do
+      train topk-l18-x8-k$k-h0-seed$s $TOPK autoencoder.k=$k seed=$s "autoencoder.tags=[seed$s]"
+      names+=("topk-l18-x8-k$k-h0-seed$s")
+    done
+    for k in 16 32 64 128; do
+      $PY "$REPO/scripts/train_sae.py" --cache "$CACHE" --out "$W" --variant standard --k $k --lr "$best" --seed $s >> "$LOGS/train-sae.log" 2>&1 || true
+    done
+    $PY "$REPO/scripts/train_sae.py" --cache "$CACHE" --out "$W" --variant authors --k 32 --lr "$best" --seed $s >> "$LOGS/train-sae.log" 2>&1 || true
+  done
+  for s in 1 2; do
+    for a in 0.1 0.2 0.5 0.8; do
+      tag="h$(printf '%.0e' $a | sed 's/e-0/e-/')"
+      train composite-l18-x16-b8-$tag-seed$s $COMPOSITE autoencoder.hoyer=$a seed=$s "autoencoder.tags=[seed$s]"
+      names+=("composite-l18-x16-b8-$tag-seed$s")
+    done
+  done
+  for d in "$W"/topk-*adam*-seed[12]; do names+=("$(basename "$d")"); done
+  score_all phase2b "${names[@]}"
+  for name in composite-l18-x16-b8-h3e-1-seed1 composite-l18-x16-b8-h3e-1-seed2 "${names[@]}"; do
+    case "$name" in composite-*)
+      [ -f "$RUNS/phase2b/posthoc/$name.json" ] || $PY "$REPO/scripts/posthoc.py" --ae "$W/$name" --eval "$DATA/eval-heldout" \
+          --stats "$DATA/cache-tail" --out "$RUNS/phase2b/posthoc/$name.json" --max-tokens 65536 >> "$LOGS/posthoc.log" 2>&1 ;;
+    esac
+  done
+  $PY "$REPO/scripts/table.py" "$RUNS/phase2b" | tee "$RUNS/phase2b/table.txt"
+  log "phase2b done"
+  ;;
+
 phase0b)
   # Follow-up to the Phase 0 gap (retrained bilinear models 5-9% above Fig. 4):
   # how the composite error depends on training length, and the atomic model at the size

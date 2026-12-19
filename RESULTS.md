@@ -43,18 +43,38 @@ What reproduces:
 What does not reproduce:
 
 - The three retrained bilinear models are 4.5% (quadratic), 6.8% (composite) and 9.0%
-  (atomic) above the Fig. 4 bars. With one seed each this is not yet separated from seed
-  noise; Phase 1 gives five composite seeds.
+  (atomic) above the Fig. 4 bars. This is not seed noise: five composite seeds give
+  0.4067 ± 0.0007 on training tokens (range 0.4061 to 0.4078) against 0.3809.
 - The gap is not an evaluation artefact on our side: the error formula agrees with an
   explicit d x d reconstruction and with the authors' own `reconstruction` method to 2e-15
   in float64 at full size (`runs/phase0/crosscheck_explicit_pretrained.json`), the final
   training-log values (bfloat16, authors' code) are 0.402 to 0.404 for the composite run,
   and the same pipeline matches the pretrained model and TopK.
-- Candidate explanations, none confirmed: (a) Fig. 4 was produced by an earlier version of
-  the code (the released figure script cannot read the released cache format, and it loads
-  the atomic model with 16,384 latents while the README's command trains 8,192); (b) the
-  paper's runs saw more tokens (Appendix B lists 2^11 steps, the README and config 2^10);
-  (c) the authors score after `canonicalize()` in bfloat16.
+- Ruled out: half precision and `canonicalize()`. Scoring the same weights the way the
+  authors' figure script does (first cache batches, bfloat16, after `canonicalize()`)
+  changes the composite number from 0.4077 to 0.4072 and the others by less than 0.001
+  (`runs/phase0/authors_protocol.json`). The gap is in the trained weights.
+- Most likely cause, supported but not confirmed: the paper's runs saw more training tokens
+  than the released defaults give. Appendix B lists 2^11 steps; the README and config
+  train 2^10, and the batch size was halved in the repository on 2026-04-29. A
+  training-length sweep of the composite model (`runs/phase0b/`, one seed each, training
+  tokens / held-out):
+
+  | steps | 512 | 768 | 1,024 (default) | 1,216 | paper Fig. 4 |
+  | --- | --- | --- | --- | --- | --- |
+  | product-space NMSE | 0.4621 / 0.4582 | 0.4215 / 0.4176 | 0.4069 / 0.4031 | 0.3981 / 0.3944 | 0.3809 |
+
+  The error is still falling by about 0.035 per doubling at the default length, so twice
+  the tokens would give roughly 0.37, and the paper's 0.381 sits between the 1,024-step
+  and the extrapolated 2,048-step values. A 2,048-step run was not done: it needs a
+  training cache of 16.8M tokens and ours has 10.0M (1,216 steps is the most it supports).
+- The atomic bar may also be a different model size: the released figure script loads the
+  atomic model with 16,384 latents, the README command trains 8,192. At 16,384 latents and
+  1,024 steps we get 0.3718 (training tokens), at 8,192 latents 0.4320; the paper's 0.3965
+  lies between.
+- The released figure script cannot read the released cache format (it requests batches of
+  8,192 sequences, which yields nothing), so the code that made Fig. 4 is not the code at
+  the pinned commit.
 
 Decision: the gate is treated as passed. The data, hook, model and error computation are
 verified by the pretrained and TopK rows, which is what the seed study depends on. The

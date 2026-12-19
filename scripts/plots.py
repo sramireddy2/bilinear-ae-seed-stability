@@ -33,35 +33,52 @@ def load(path):
 
 
 def stability_figure(runs: pathlib.Path, out: pathlib.Path):
-    """Stable and unstable fraction against the match threshold, with untrained nulls."""
-    studies = {k: load(runs / "seed_study" / f"{k}.json") for k in ("composite", "topk")
-               if (runs / "seed_study" / f"{k}.json").exists()}
+    """Stable fraction against the match threshold under two counting rules, with controls.
+
+    Left: any match counts (many-to-one), the definition of Gerasimov et al.
+    Right: latents of one seed that are near-duplicates of each other (cosine >= 0.9) are
+    merged into one before counting.
+    Controls: autoencoders trained on a randomly initialised Qwen, and untrained autoencoders.
+    """
+    sd = runs / "seed_study"
+    studies = {k: load(sd / f"{k}.json") for k in ("composite", "topk") if (sd / f"{k}.json").exists()}
     if not studies:
         return
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharey=True)
-    for ax, key, title in zip(axes, ("stable", "unstable"),
-                              ("Latents that reappear in every other seed", "Latents that reappear in no other seed")):
+    rand = {k: load(sd / f"{k}_rand.json") for k in studies if (sd / f"{k}_rand.json").exists()}
+
+    def dedup(rec):
+        dd = [d for d in rec["result"].get("stability_dedup", []) if abs(d["level"] - 0.9) < 1e-9]
+        return dd[0]["stability"] if dd else None
+
+    panels = [("Any match counts (many-to-one)", lambda rec: rec["result"]["stability"])]
+    if all(dedup(r) for r in studies.values()):
+        panels.append(("Near-duplicates within a seed merged first", dedup))
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.9 * len(panels), 3.9), sharey=True, squeeze=False)
+    handles = {}
+    for ax, (title, get) in zip(axes[0], panels):
         for kind, rec in studies.items():
-            rows = sorted(rec["result"]["stability"], key=lambda r: r["theta"])
+            rows = sorted(get(rec), key=lambda r: r["theta"])
             x = [r["theta"] for r in rows]
-            y = [r[key]["mean"] for r in rows]
-            sd = [r[key]["sd"] for r in rows]
-            ax.plot(x, y, color=COLOR[kind], label=f"{LABEL[kind]}, {rec['n_runs']} seeds")
-            ax.fill_between(x, [a - b for a, b in zip(y, sd)], [a + b for a, b in zip(y, sd)], color=COLOR[kind], alpha=0.15, lw=0)
-            for name, null in rec.get("nulls", {}).items():
-                nrows = sorted(null["stability"], key=lambda r: r["theta"])
-                ls = {"untrained": ":", "untrained_dense": ":", "untrained_masked": "--"}.get(name, ":")
-                ax.plot([r["theta"] for r in nrows], [r[key]["mean"] for r in nrows], color=COLOR[kind], ls=ls, lw=1.2,
-                        alpha=0.8, label=f"{LABEL[kind]}, {name.replace('_', ' ')}")
+            y = [r["stable"]["mean"] for r in rows]
+            e = [r["stable"]["sd"] for r in rows]
+            handles[f"{LABEL[kind]}, {rec['n_runs']} seeds"] = ax.plot(x, y, color=COLOR[kind], lw=2)[0]
+            ax.fill_between(x, [u - v for u, v in zip(y, e)], [u + v for u, v in zip(y, e)], color=COLOR[kind], alpha=0.15, lw=0)
+            if kind in rand and get(rand[kind]):
+                rr = sorted(get(rand[kind]), key=lambda r: r["theta"])
+                handles[f"{LABEL[kind]}, random-weights Qwen"] = ax.plot(
+                    [r["theta"] for r in rr], [r["stable"]["mean"] for r in rr], color=COLOR[kind], ls="--", lw=1.4)[0]
+            if get is not dedup:
+                for null in rec.get("nulls", {}).values():
+                    nrows = sorted(null["stability"], key=lambda r: r["theta"])
+                    handles["Untrained autoencoders (both types)"] = ax.plot(
+                        [r["theta"] for r in nrows], [r["stable"]["mean"] for r in nrows], color=GREY, ls=":", lw=1.4)[0]
         ax.set_title(title)
         ax.set_xlabel("match threshold on cosine (|cosine| for bilinear forms)")
         ax.set_ylim(-0.02, 1.02)
-    axes[0].set_ylabel("fraction of latents")
-    axes[0].axvline(0.7, color=MUTED, lw=0.8)
-    axes[0].axvline(0.49, color=MUTED, lw=0.8, ls="--")
-    axes[0].text(0.705, 0.97, "0.7", color=MUTED, fontsize=8, va="top")
-    axes[0].text(0.495, 0.97, "0.49", color=MUTED, fontsize=8, va="top")
-    axes[1].legend(fontsize=8, loc="upper left")
+        for v, ls in ((0.7, "-"), (0.49, "--")):
+            ax.axvline(v, color=MUTED, lw=0.6, ls=ls, alpha=0.6)
+    axes[0][0].set_ylabel("fraction of latents found in every other seed")
+    fig.legend(list(handles.values()), list(handles.keys()), loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.12))
     fig.savefig(out / "stability_vs_threshold.png")
     plt.close(fig)
 
