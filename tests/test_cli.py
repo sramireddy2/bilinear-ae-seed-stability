@@ -198,3 +198,43 @@ def test_duplicates_cli(tmp_path):
     assert abs(lv["has_duplicate"] - 3 / 24) < 1e-9
     assert abs(lv["negative_among_duplicate_pairs"] - 4 / 6) < 1e-9      # ordered pairs (0,1),(1,0),(1,2),(2,1) of 6
     assert lv["same_top_unit_among_duplicates"] == 1.0
+
+
+@pytest.mark.parametrize("kind,kw", [("composite", dict(d_hidden=32, d_latent=24, tiles=4, hoyer=0.3)),
+                                     ("topk", dict(d_latent=24, k=4))])
+def test_ablate_sets_cli(tmp_path, kind, kw):
+    """In a family of perturbed copies every latent is stable, so keeping the stable set is
+    the full model and dropping it leaves nothing (error exactly 1). The full-model error
+    equals a direct computation."""
+    runs = _family(tmp_path, kind, 3, **kw)
+    _run(ROOT / "scripts" / "seed_study.py", "--runs", *runs, "--name", kind, "--out", tmp_path / "study",
+         "--device", "cpu", "--subsamples", "2", "--thetas", "0.9")
+    torch.manual_seed(1)
+    acts = torch.randn(300, 16).float()
+    ev = tmp_path / "eval"
+    ev.mkdir()
+    save_file({"acts": acts}, str(ev / "eval.safetensors"))
+    _run(ROOT / "scripts" / "ablate_sets.py", "--study", tmp_path / "study" / kind, "--ae", runs[0], "--eval", ev,
+         "--thetas", "0.9", "--out", tmp_path / "abl.json", "--device", "cpu", "--draws", "2")
+    r = json.loads((tmp_path / "abl.json").read_text())
+    t = r["table"]
+    assert t["0.9/keep/stable"]["latents"] == 24
+    assert abs(t["0.9/keep/stable"]["nmse_product"] - r["full"]["nmse_product"]) < 1e-9
+    assert abs(t["0.9/drop/stable"]["nmse_product"] - 1.0) < 1e-6
+    assert abs(t["0.9/keep/unstable"]["nmse_product"] - 1.0) < 1e-6          # empty set
+    ae = Autoencoder.from_path(runs[0]).float()
+    with torch.no_grad():
+        if kind == "topk":
+            xh = ae.decoder(ae.encode(acts))
+            direct = ((torch.einsum("ni,nj->nij", xh, xh) - torch.einsum("ni,nj->nij", acts, acts)).square().sum((1, 2))
+                      / acts.square().sum(1).square()).mean().item()
+        else:
+            from seedstab.forms import Bilinear, explicit_forms
+            W = explicit_forms(Bilinear.from_ae(ae))                         # (k, d, d), as trained
+            if W.shape[-1] != 16:
+                pytest.skip("explicit forms unavailable")
+            z = ae.encode(acts)
+            Xh = torch.einsum("nk,kij->nij", z, W)
+            X = torch.einsum("ni,nj->nij", acts, acts)
+            direct = ((Xh - X).square().sum((1, 2)) / acts.square().sum(1).square()).mean().item()
+    assert abs(direct - r["full"]["nmse_product"]) < 1e-4

@@ -51,7 +51,7 @@ def main():
     n = rec["n_runs"]
     assert len(args.evals) == n, f"need {n} scoring records, one per run"
     for a, e in enumerate(args.evals):          # the scoring record must belong to the study's run
-        want = pathlib.PurePosixPath(rec["runs"][a]).name
+        want = rec["runs"][a].replace("\\", "/").rstrip("/").split("/")[-1]
         assert e.name == want, f"run {a} is {want}, scoring record is {e.name}"
 
     props_per_run = []

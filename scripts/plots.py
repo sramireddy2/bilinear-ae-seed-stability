@@ -91,9 +91,10 @@ def ev_figure(runs: pathlib.Path, out: pathlib.Path):
             ax.plot(r, [min(1.0, x / chance) for x in r], color=GREY, ls=":", lw=1.2, label="chance: random subspace")
             ax.set_xscale("log", base=2)
             ax.set_xlabel("rank r of the other seed's subspace")
-            ax.set_title(f"{LABEL[kind]}, threshold {theta} (sets of {ev['size']})")
+            ax.set_title(f"match threshold {theta}, sets of {ev['size']:,} latents")
         axes[0][0].set_ylabel("explained variance")
-        axes[0][-1].legend(fontsize=8, loc="upper left")
+        axes[0][0].legend(fontsize=8, loc="upper left")
+        fig.suptitle(f"{LABEL[kind]}: is the span of one seed's latents found in another seed?", fontsize=11, y=1.02)
         fig.savefig(out / f"subspace_ev_{kind}.png")
         plt.close(fig)
 
@@ -136,6 +137,12 @@ def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
     recs = [r for r in recs if r["metrics"]["kind"] in ("composite", "topk", "topk-std")]
     if not recs:
         return
+    # The standard SAE was trained at four learning rates for k = 32; the one chosen on the
+    # validation split is the one the other k use. Only that one is drawn.
+    lr_tag = lambda r: next((t for t in r["config"].get("tags", []) if t.startswith("lr")), None)
+    chosen = {lr_tag(r) for r in recs if r["metrics"]["kind"] == "topk-std" and r["config"]["k"] != 32}
+    if len(chosen) == 1:
+        recs = [r for r in recs if r["metrics"]["kind"] != "topk-std" or lr_tag(r) in chosen]
 
     def err(m):
         return (m["nmse_product"] if m["kind"].startswith("topk") else m["nmse_product_as_trained"])["mean"]
@@ -154,8 +161,12 @@ def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
             pts.sort()
             if pts:
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], "o-", color=COLOR[kind], label=LABEL[kind], ms=5)
-                for x, y, lab in pts:
-                    ax.annotate(lab, (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7, color=MUTED)
+                if kind == "topk-std":
+                    continue                                  # same k as the other SAE series, labelled there
+                for i, (x, y, lab) in enumerate(pts):
+                    off = (7, -3) if kind == "topk" else (0, 7 if i % 2 == 0 else -13)
+                    ax.annotate(lab, (x, y), textcoords="offset points", xytext=off, fontsize=7, color=MUTED,
+                                ha="left" if kind == "topk" else "center")
         ax.set_title(title)
         ax.set_xlabel("Hoyer density (0 = one-hot, 1 = uniform)")
     axes[0].set_ylabel("product-space NMSE (held-out tokens)")
