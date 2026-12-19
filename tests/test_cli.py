@@ -59,6 +59,11 @@ def test_seed_study_cli(tmp_path, kind, kw):
     for null in rec["nulls"].values():                          # unrelated inits: far fewer matches
         nrow = [r for r in null["stability"] if r["theta"] == 0.7][0]
         assert nrow["stable"]["mean"] < row["stable"]["mean"]
+    assert {"stability_mutual", "redundancy"} <= set(rec["result"])
+    _run(ROOT / "scripts" / "seed_study.py", "--runs", *runs, "--name", f"{kind}_centered", "--out", tmp_path / "out",
+         "--device", "cpu", "--subsamples", "2", "--center")
+    crec = json.loads((tmp_path / "out" / f"{kind}_centered.json").read_text())
+    assert crec["centered"] and [r for r in crec["result"]["stability"] if r["theta"] == 0.7][0]["stable"]["mean"] > 0.9
     t = load_file(str(tmp_path / "out" / f"{kind}.safetensors"))
     assert t["best_match/run0"].shape == (2, 24)
     if kind == "composite":

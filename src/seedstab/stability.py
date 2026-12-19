@@ -24,6 +24,16 @@ def best_match(cos: Tensor) -> Tensor:
     return cos.max(dim=1).values
 
 
+def mutual_best_match(cos: Tensor) -> Tensor:
+    """One-to-one variant of `best_match`: the cosine of anchor latent i with its best
+    partner j, kept only if i is also the best partner of j; otherwise -1 (never a match).
+    Several anchor latents can no longer claim the same latent of the other run."""
+    val, j = cos.max(dim=1)
+    i_back = cos.argmax(dim=0)
+    mutual = i_back[j] == torch.arange(cos.shape[0], device=cos.device)
+    return torch.where(mutual, val, torch.full_like(val, -1.0))
+
+
 def p_hat(best: Tensor, theta: float) -> Tensor:
     """`best` is (N, k): row n holds best_match(anchor vs run n). Returns (k,)."""
     return (best >= theta).double().mean(0)

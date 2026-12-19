@@ -72,6 +72,8 @@ def analyse(grams, n, absolute, *, ranks, primary_thetas, subsamples, hungarian,
     from seedstab import study
     best = study.best_matches(grams, n, absolute)
     out = {"stability": study.stability_table(best, sorted(THETAS)),
+           "stability_mutual": study.stability_table(study.best_matches_mutual(grams, n, absolute), sorted(THETAS)),
+           "redundancy": study.redundancy(grams, n, absolute),
            "global_similarity": study.global_similarity(grams, n, sim_h_topk=sim_h_topk),
            "best_match_quantiles": study.null_calibration(best, quantiles=(0.05, 0.25, 0.5, 0.75, 0.95))}
     if hungarian:
@@ -99,6 +101,8 @@ def main():
                     help="random size-matched subsamples per ordered run pair (20 pairs for 5 runs)")
     ap.add_argument("--no-hungarian", action="store_true")
     ap.add_argument("--spectra", action="store_true", help="per-latent eigenvalue effective rank (bilinear)")
+    ap.add_argument("--center", action="store_true",
+                    help="unit-normalise the latents and subtract each run's mean latent before everything else")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
 
@@ -126,6 +130,8 @@ def main():
     dtype = torch.float32
 
     grams = all_grams(models, kind, args.device, dtype)
+    if args.center:
+        grams = study.center_grams(grams, n)
     print(f"grams for {n} runs: {time.time() - t0:.0f}s", flush=True)
     result, best = analyse(grams, n, absolute, ranks=ranks, primary_thetas=primary,
                            subsamples=args.subsamples, hungarian=not args.no_hungarian,
@@ -163,6 +169,8 @@ def main():
         for label, masked in variants.items():
             nm = [untrained(base_cfg, 1000 + i, masked) for i in range(args.nulls)]
             g = all_grams(nm, kind, args.device, dtype)
+            if args.center:
+                g = study.center_grams(g, args.nulls)
             res, nbest = analyse(g, args.nulls, absolute, ranks=ranks, primary_thetas=primary,
                                  subsamples=args.subsamples, hungarian=False, sim_h_topk=1024)
             res["best_match_null_quantiles"] = study.null_calibration(nbest)
@@ -171,12 +179,15 @@ def main():
                 tensors[f"null/{label}/best_match/run{a}"] = b.float()
             # trained run 0 against an untrained run: the paper's "random" row
             g2 = all_grams([models[0], nm[0]], kind, args.device, dtype)
+            if args.center:
+                g2 = study.center_grams(g2, 2)
             res["trained_vs_untrained"] = study.global_similarity(g2, 2, sim_h_topk=1024)[0]
             print(f"null {label}: {time.time() - t0:.0f}s", flush=True)
             del g, g2
 
     record = {"name": args.name, "kind": kind, "config": config, "runs": [str(p) for p in args.runs],
               "tags": [c.get("tags") for c in configs], "n_runs": n, "absolute_cosine": absolute,
+              "centered": args.center,
               "primary_thetas": primary, "eps": 0.05, "commit": git_commit(ROOT),
               "authors_commit": git_commit(ROOT / "third_party" / "manifolds"),
               "seconds": round(time.time() - t0, 1), "result": result, "nulls": nulls}

@@ -30,6 +30,57 @@ def best_matches(grams: dict, n_runs: int, absolute: bool) -> dict[int, Tensor]:
                             for s in range(n_runs) if s != a]) for a in range(n_runs)}
 
 
+def best_matches_mutual(grams: dict, n_runs: int, absolute: bool) -> dict[int, Tensor]:
+    """As `best_matches`, but a match must be mutual (one-to-one); see st.mutual_best_match."""
+    return {a: torch.stack([st.mutual_best_match(cos_matrix(grams, a, s, absolute))
+                            for s in range(n_runs) if s != a]) for a in range(n_runs)}
+
+
+def center_grams(grams: dict, n_runs: int) -> dict:
+    """Grams of the latents after each is scaled to unit norm and the run's mean latent is
+    subtracted. Removes any component shared by all latents of a run (for bilinear forms,
+    for example a common multiple of the identity), which would otherwise raise every
+    cosine. (u_i - mean_a) . (v_j - mean_s) = C_ij - rowmean_i - colmean_j + mean."""
+    out = {}
+    for (a, s), g in grams.items():
+        c = g.double() / (grams[(a, a)].diag().double().clamp_min(1e-30).sqrt()[:, None]
+                          * grams[(s, s)].diag().double().clamp_min(1e-30).sqrt()[None, :])
+        out[(a, s)] = (c - c.mean(1, keepdim=True) - c.mean(0, keepdim=True) + c.mean()).float()
+    return out
+
+
+def redundancy(grams: dict, n_runs: int, absolute: bool) -> dict:
+    """How similar are different latents to each other, within a run and across runs?
+
+    * `within_nn`: quantiles of each latent's largest cosine with another latent of its own
+      run. If this is as high as the cross-run best match, a cross-run "match" does not
+      single out one feature.
+    * `within_mean`, `cross_mean`: mean cosine (absolute value for forms) over all pairs of
+      distinct latents within a run / all pairs across two runs. Near 0 for unrelated
+      latents in a high-dimensional space; a large value means a shared component.
+    * `cross_beats_within`: share of latents whose best match in another run exceeds their
+      nearest neighbour in their own run.
+    """
+    qs = torch.tensor([0.05, 0.25, 0.5, 0.75, 0.95], dtype=torch.float64)
+    nn_all, within, cross, beats = [], [], [], []
+    for a in range(n_runs):
+        c = cos_matrix(grams, a, a, absolute).double().clone()
+        k = c.shape[0]
+        within.append(((c.sum() - c.diag().sum()) / (k * (k - 1))).item())
+        c.fill_diagonal_(-1.0)
+        nn = c.max(1).values
+        nn_all.append(nn)
+        for s in range(n_runs):
+            if s != a:
+                cs = cos_matrix(grams, a, s, absolute).double()
+                cross.append(cs.mean().item())
+                beats.append((cs.max(1).values > nn).double().mean().item())
+    nn_all = torch.cat(nn_all)
+    return {"within_nn_quantiles": {str(q.item()): v.item() for q, v in zip(qs, torch.quantile(nn_all, qs))},
+            "within_mean": _mean_sd(within), "cross_mean": _mean_sd(cross),
+            "cross_beats_within": _mean_sd(beats)}
+
+
 def _mean_sd(vals: list[float]) -> dict[str, float]:
     t = torch.tensor(vals, dtype=torch.float64)
     return {"mean": t.mean().item(), "sd": t.std().item() if len(vals) > 1 else 0.0, "n": len(vals)}

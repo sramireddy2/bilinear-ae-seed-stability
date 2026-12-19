@@ -115,3 +115,45 @@ def test_null_calibration():
     grams = {(a, s): runs[a] @ runs[s].T for a in range(3) for s in range(3)}
     q = study.null_calibration(study.best_matches(grams, 3, absolute=True))
     assert 0.1 < q["0.5"] < q["0.999"] <= q["1.0"] < 0.5        # far below any match threshold
+
+
+def test_shared_component_inflates_matches_and_centering_removes_it():
+    """Every latent = one common direction + a small individual part. Raw cosines are all
+    high, so everything 'matches' although only the 20 planted latents are shared between
+    runs. After centring, the planted structure is recovered."""
+    g = torch.Generator().manual_seed(5)
+    common = _unit(torch.randn(1, D, generator=g))
+    g2 = torch.Generator().manual_seed(0)
+    shared = _unit(torch.randn(N_SHARED, D, generator=g2))
+    basis, _ = torch.linalg.qr(torch.randn(D, SUB_DIM, generator=g2))
+    X, lab = [], []
+    for _ in range(N_RUNS):
+        parts = [_unit(shared + 0.01 * torch.randn(N_SHARED, D, generator=g2)),
+                 _unit(torch.randn(N_SUB, D, generator=g2))]
+        x = torch.cat(parts)
+        X.append(_unit(3.0 * common + x))
+        lab.append(torch.tensor([0] * N_SHARED + [2] * N_SUB))
+    grams = {(a, s): X[a] @ X[s].T for a in range(N_RUNS) for s in range(N_RUNS)}
+    raw = study.stability_table(study.best_matches(grams, N_RUNS, absolute=False), [0.7])[0]
+    assert raw["stable"]["mean"] == 1.0                              # the shared component makes everything match
+    red = study.redundancy(grams, N_RUNS, absolute=False)
+    assert red["within_mean"]["mean"] > 0.8 and red["cross_mean"]["mean"] > 0.8
+    cg = study.center_grams(grams, N_RUNS)
+    best = study.best_matches(cg, N_RUNS, absolute=False)
+    sets = study.sets_at(best, 0.7)
+    for a in range(N_RUNS):
+        assert set(sets[a]["stable"].tolist()) == set(torch.nonzero(lab[a] == 0).flatten().tolist())
+    assert study.redundancy(cg, N_RUNS, absolute=False)["within_mean"]["mean"] < 0.05
+
+
+def test_mutual_matching_stops_many_to_one():
+    """Three anchor latents all close to one latent of the other run: max-matching counts
+    three matches, mutual matching one."""
+    g = torch.Generator().manual_seed(2)
+    target = _unit(torch.randn(1, D, generator=g))
+    a = _unit(target + 0.3 * _unit(torch.randn(3, D, generator=g)))
+    b = torch.cat([target, _unit(torch.randn(4, D, generator=g))])
+    cos = a @ b.T
+    from seedstab import stability as st
+    assert (st.best_match(cos) >= 0.7).sum() == 3
+    assert (st.mutual_best_match(cos) >= 0.7).sum() == 1
