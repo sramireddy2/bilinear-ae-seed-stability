@@ -58,7 +58,7 @@ def main():
     for a, e in enumerate(args.evals):
         ev = load_file(str(e.with_suffix(".safetensors")))
         p = {k: v.double() for k, v in ev.items()}
-        for k in ("sq_norm", "form_effective_rank", "support"):
+        for k in ("sq_norm", "form_effective_rank", "support", "within_nn"):
             if f"{k}/run{a}" in arrays:
                 p[k] = arrays[f"{k}/run{a}"].double()
         props_per_run.append(p)

@@ -63,7 +63,9 @@ def stability_figure(runs: pathlib.Path, out: pathlib.Path):
             e = [r["stable"]["sd"] for r in rows]
             handles[f"{LABEL[kind]}, {rec['n_runs']} seeds"] = ax.plot(x, y, color=COLOR[kind], lw=2)[0]
             ax.fill_between(x, [u - v for u, v in zip(y, e)], [u + v for u, v in zip(y, e)], color=COLOR[kind], alpha=0.15, lw=0)
-            if kind in rand and get(rand[kind]):
+            # The random-weights control is drawn in the first panel only: it has two seeds and,
+            # for the bilinear model, about 60 distinct latents, so its merged curve is not comparable.
+            if get is not dedup and kind in rand and get(rand[kind]):
                 rr = sorted(get(rand[kind]), key=lambda r: r["theta"])
                 handles[f"{LABEL[kind]}, random-weights Qwen"] = ax.plot(
                     [r["theta"] for r in rr], [r["stable"]["mean"] for r in rr], color=COLOR[kind], ls="--", lw=1.4)[0]
@@ -221,10 +223,54 @@ def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
     plt.close(fig)
 
 
+def ablation_figure(runs: pathlib.Path, out: pathlib.Path, theta: str = "0.7"):
+    """Error when only the stable or only the unstable latents are kept, against random sets
+    of the same size. One panel per model type; markers are individual seeds."""
+    sd = runs / "seed_study"
+    data = {k: [load(q) for q in sorted(sd.glob(f"{k}_ablate_seed*.json"))] for k in ("composite", "topk")}
+    data = {k: v for k, v in data.items() if v}
+    if not data:
+        return
+    fig, axes = plt.subplots(1, len(data), figsize=(4.6 * len(data), 3.9), sharey=True, squeeze=False)
+    for ax, (kind, recs) in zip(axes[0], data.items()):
+        k_total = recs[0]["full"]["latents"]
+        full = sum(r["full"]["nmse_product"] for r in recs) / len(recs)
+        for i, g in enumerate(("stable", "unstable")):
+            key = f"{theta}/keep/{g}"
+            ys = [r["table"][key]["nmse_product"] for r in recs]
+            rs = [r["table"][key]["random_same_size"]["mean"] for r in recs]
+            share = sum(r["table"][key]["latents"] for r in recs) / len(recs) / k_total
+            ax.bar(i - 0.2, sum(ys) / len(ys), width=0.36, color=COLOR[kind], label=f"only the {g} set kept" if False else None)
+            ax.bar(i + 0.2, sum(rs) / len(rs), width=0.36, color="#c9c9c9")
+            ax.plot([i - 0.2] * len(ys), ys, "o", color=INK, ms=3.5, zorder=3)
+            ax.plot([i + 0.2] * len(rs), rs, "o", color=INK, ms=3.5, zorder=3)
+            ax.text(i - 0.2, sum(ys) / len(ys) + 0.015, f"{sum(ys) / len(ys):.2f}", ha="center", fontsize=8)
+            ax.text(i + 0.2, sum(rs) / len(rs) + 0.015, f"{sum(rs) / len(rs):.2f}", ha="center", fontsize=8)
+            ax.text(i, -0.05, f"{g} set only\n({share:.0%} of latents)", ha="center", va="top", fontsize=9,
+                    transform=ax.get_xaxis_transform())
+        ax.axhline(full, color=INK, lw=1, ls="--")
+        ax.text(1.62, full + 0.012, f"all latents: {full:.2f}", ha="right", fontsize=8)
+        ax.axhline(1.0, color=MUTED, lw=0.6)
+        ax.set_xticks([])
+        ax.set_xlim(-0.6, 1.65)
+        ax.set_ylim(0, 1.08)
+        ax.set_title(LABEL[kind])
+        ax.grid(axis="x", visible=False)
+    axes[0][0].set_ylabel("product-space NMSE (1 = nothing reconstructed)")
+    handles = [plt.Rectangle((0, 0), 1, 1, color=BLUE), plt.Rectangle((0, 0), 1, 1, color=ORANGE),
+               plt.Rectangle((0, 0), 1, 1, color="#c9c9c9")]
+    fig.legend(handles[:len(data)] + handles[2:], [f"{LABEL[k]}: the named set" for k in data] + ["random set of the same size"],
+               loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.17))
+    fig.suptitle(f"Error with only one set of latents kept (match threshold {theta}; lower = the set carries more)",
+                 fontsize=11, x=0.02, ha="left", y=1.0)
+    fig.savefig(out / "ablation_sets.png")
+    plt.close(fig)
+
+
 def main():
     runs, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    for f in (stability_figure, ev_figure, similarity_figure, pareto_figures):
+    for f in (stability_figure, ev_figure, similarity_figure, pareto_figures, ablation_figure):
         f(runs, out)
     print("wrote", sorted(p.name for p in out.glob("*.png")))
 
