@@ -33,6 +33,7 @@ def main():
 
     import seedstab.sae  # noqa: F401
 
+    torch.backends.opt_einsum.strategy = "auto-hq"             # as the authors set it; the default path needs far more memory
     man = json.loads((args.cache / "manifest.json").read_text())
     it = iter(Activations(path=args.cache, batch_size=32, model_name=man["model_name"], layer=man["layer"], hook=man["hook"]))
     batches = [next(it)[0] for _ in range(args.batches)]
