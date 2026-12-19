@@ -1,0 +1,11 @@
+{
+  "autoencoder": "third_party/manifolds/_weights/qwen3.5-0.8b/pretrained/composite-l18-x16-b8-h3e-1",
+  "tokens": 32,
+  "dtype": "float64",
+  "explicit_mean": 0.37685593629634456,
+  "ours_mean": 0.3768559362963445,
+  "authors_mean": 0.3768559362963445,
+  "max_abs_diff_ours_vs_explicit": 4.440892098500626e-16,
+  "max_abs_diff_authors_vs_explicit": 1.9984014443252818e-15,
+  "max_abs_diff_ours_vs_authors": 2.275957200481571e-15
+}

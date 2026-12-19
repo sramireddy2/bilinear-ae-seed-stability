@@ -1,40 +1,77 @@
 # Results so far
 
-Updated 2026-12-18. Only Phase 0, step 1 has been run. No autoencoder has been trained yet,
-and nothing below bears on the two research questions.
+Updated 2026-12-19. Phase 0 (reproduction) is complete. Phase 1 (seed study) is running.
+Nothing below bears on the two research questions yet.
 
-## Phase 0, step 1: the pretrained autoencoder on held-out tokens
+## Phase 0: reproduction of the paper's numbers
 
-Pretrained composite autoencoder `tdooms/qwen3.5-0.8b-scope/composite-l18-x16-b8-h3e-1`
-(revision `00687d2`), scored on 15,624 tokens from 64 FineWeb-Edu documents drawn with a
-different stream seed (1234) from training (0). Activations were extracted on this laptop's
-CPU in float32; the authors extract in bfloat16 on GPU. Records: `runs/phase0/*.json`.
+Setup: `Qwen/Qwen3.5-0.8B`, layer 18, input of the MLP block; training cache of 9,997,352
+tokens extracted with the authors' command; each run trained with the authors' trainer at
+its defaults (1,024 steps of 8,192 tokens, seed 0). One L40S GPU. Records with commit
+hashes and configs: `runs/phase0/`.
 
-| Activations from | Product-space NMSE | s.e. | With symmetrised decoder | Hoyer density per latent |
-| --- | --- | --- | --- | --- |
-| `Qwen/Qwen3.5-0.8B` | 0.3634 | 0.0010 | 0.3612 | 0.386 |
-| `Qwen/Qwen3.5-0.8B-Base` | 0.4371 | 0.0010 | 0.4349 | 0.398 |
+Two evaluation sets:
 
-The repository README lists 0.352 for this model.
+- **cache head**: the first 65,536 tokens of the training cache, in float32. This is the
+  kind of token the paper's Fig. 4 is measured on (training tokens).
+- **held-out**: 250,367 tokens from 1,024 sequences that share no token row with the
+  training cache (see NOTES.md item 14).
 
-What this shows:
+| Model | Paper | Ours, cache head | Ours, held-out |
+| --- | --- | --- | --- |
+| Pretrained composite (authors' weights, 64x more training tokens) | 0.352 (README) | 0.3572 | 0.3535 |
+| TopK SAE k=32, vector-space NMSE | 0.1748 (Fig. 4) | 0.1753 | 0.1742 |
+| TopK SAE k=32, product-space NMSE | 0.3194 (Fig. 4) | 0.3188 | 0.3171 |
+| Quadratic (dense C), retrained | 0.3301 (Fig. 4) | 0.3450 | 0.3418 |
+| Composite (0.1% of C kept), retrained | 0.3809 (Fig. 4) | 0.4069 | 0.4031 |
+| Atomic (no C), retrained, 8,192 latents | 0.3965 (Fig. 4) | 0.4320 | 0.4283 |
 
-- The pipeline reproduces the published number to within about 3% (0.363 against 0.352).
-  The remaining gap is not explained yet. Candidates: our tokens are held out while the
-  README number was probably measured on training-cache tokens; float32 against bfloat16
-  activations; 64 documents is a small sample of documents even though the per-token
-  standard error is small (tokens within a document are correlated, so 0.001 understates
-  the uncertainty). The GPU run scores the same model on training-cache tokens in bfloat16
-  as well, which separates these.
-- The pretrained autoencoder belongs to `Qwen/Qwen3.5-0.8B`, not the `-Base` model the
-  paper's appendix names.
-- Symmetrising the decoder lowers the error by 0.6%. The antisymmetric part of the
-  reconstruction is real but small.
-- No dead latents. Per-latent Hoyer density has median 0.38 and 95th percentile 0.64.
+Standard errors over tokens are 0.0005 or less on the cache head and 0.0002 on the held-out
+set. The Fig. 4 values are read from the figure's vector graphics (bar heights), not by eye;
+they are quantised to about 0.002 because the authors evaluate in bfloat16.
 
-Not checked on the laptop: the authors' own `reconstruction` method on the full-size model
-(it needs too much memory on CPU). Our error formula matches it to 1e-9 on a small model
-(`tests/test_evaluate.py`), and the GPU run repeats the comparison at full size.
+What reproduces:
+
+- The pretrained model: 0.3535 held-out and 0.3572 on training tokens against 0.352. The
+  3% gap seen on the laptop (0.363 on 15,624 tokens from 64 documents) was the small
+  document sample; with 1,024 sequences the number is within 0.5% of the README.
+- The TopK baseline, to three decimals in both vector space and product space.
+- The ordering quadratic < composite < atomic.
+- No train/held-out gap: every model scores slightly better on held-out tokens than on the
+  cache head, so the paper's use of training tokens does not flatter its numbers.
+
+What does not reproduce:
+
+- The three retrained bilinear models are 4.5% (quadratic), 6.8% (composite) and 9.0%
+  (atomic) above the Fig. 4 bars. With one seed each this is not yet separated from seed
+  noise; Phase 1 gives five composite seeds.
+- The gap is not an evaluation artefact on our side: the error formula agrees with an
+  explicit d x d reconstruction and with the authors' own `reconstruction` method to 2e-15
+  in float64 at full size (`runs/phase0/crosscheck_explicit_pretrained.json`), the final
+  training-log values (bfloat16, authors' code) are 0.402 to 0.404 for the composite run,
+  and the same pipeline matches the pretrained model and TopK.
+- Candidate explanations, none confirmed: (a) Fig. 4 was produced by an earlier version of
+  the code (the released figure script cannot read the released cache format, and it loads
+  the atomic model with 16,384 latents while the README's command trains 8,192); (b) the
+  paper's runs saw more tokens (Appendix B lists 2^11 steps, the README and config 2^10);
+  (c) the authors score after `canonicalize()` in bfloat16.
+
+Decision: the gate is treated as passed. The data, hook, model and error computation are
+verified by the pretrained and TopK rows, which is what the seed study depends on. The
+bilinear retraining gap is carried as an open item and reported in the write-up.
+
+Other observations from these runs:
+
+- TopK: 629 of 8,192 latents never fire on the cache head (514 on held-out); per-token L0 is
+  exactly 32; reconstruction norm ratio 0.81.
+- Bilinear models: no dead latents. Hoyer density per latent 0.31 (composite), 0.32
+  (atomic), 0.39 (quadratic), against 0.04 for TopK. The ranges do not overlap, as the plan
+  anticipated; the post-hoc L0 comparison is needed.
+- The antisymmetric part of the reconstruction accounts for 0.4% to 1.9% of the error.
+- The base model is `Qwen/Qwen3.5-0.8B`: the pretrained autoencoder scores 0.437 on
+  `-Base` activations (laptop measurement).
+- The random-weights model's activations at this hook all have norm exactly 32 (the hook
+  sits after a normalisation layer), against 42.3 +- 1.0 for the trained model.
 
 ## Checks on the method (no real data involved)
 
