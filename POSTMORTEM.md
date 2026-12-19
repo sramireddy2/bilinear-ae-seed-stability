@@ -11,9 +11,9 @@ would do differently.
    from the stored token sequences instead of the stream, and one GPU stage at a time.
 2. **The shutdown timer was lost in that reboot.** It was re-armed by hand. A cost limit
    that lives only in a running process is not a limit; it should be re-armed at boot.
-3. **Two "wait for a process" checks matched their own command line** and would have
-   waited forever (the sync helper and one queue script). Both were caught within a minute
-   because the output was read straight away.
+3. **Two "is a process running" checks matched their own command line.** The sync helper
+   refused to sync and one queue script would have waited forever. Both were caught within
+   a minute because the output was read straight away.
 4. **A first held-out set would have been 60% training text.** A different stream seed
    reshuffles the same first buffer of the dataset. The row-hash exclusion step caught it.
 5. **The planted duplicates in one of my own tests were noisier than the level being

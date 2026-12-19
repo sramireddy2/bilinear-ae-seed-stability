@@ -63,8 +63,8 @@ I do not think either reading settles it, because of what follows.
 30% of the bilinear latents have another latent in the same run at |cosine| ≥ 0.9. For the
 TopK SAE that number is 0.0%. The copies are several latents reading the same hidden unit
 (98% share their top hidden unit with their copy), and 45% of the 16,384 hidden units are
-read by no latent at all. The stable latents are mostly these copies: the median stable
-latent has a within-run neighbour at cosine 0.95, the median unstable one at 0.15. Stable
+read by no latent at all. The stable latents are mostly these copies: 61% of stable latents
+have a near-copy in their own run, against 5% of unstable ones. Stable
 latents are small, sparse and close to rank two; unstable ones are large, dense and mix
 about 20 hidden units.
 

@@ -156,8 +156,10 @@ unstable at 0.7 (15% of the unstable set never fires).
   have opposite sign. The copies are several latents reading one hidden unit.
 - The authors' released model, trained about 8x to 16x longer, has almost none. The
   duplication is a property of the default-length runs, not of the architecture as such.
-- Stable bilinear latents are mostly these copies: the median stable latent has a
-  within-run nearest neighbour at cosine 0.95 (θ = 0.7), the median unstable one at 0.15.
+- Stable bilinear latents are mostly these copies: at θ = 0.7, 61% ± 1% of stable latents
+  have a near-copy (≥ 0.9) in their own run against 5% of unstable ones (50% against 1% at
+  θ = 0.49). The median stable latent has a within-run nearest neighbour at cosine 0.95,
+  the median unstable one at 0.15.
 
 Counting each distinct latent once changes the bilinear numbers and not the TopK ones:
 
