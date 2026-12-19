@@ -200,24 +200,26 @@ from a random-weights model whose autoencoders learned nothing.
 
 ### 4. The stable bilinear latents carry little of the reconstruction; in TopK they carry most
 
-Seeds 0 and 1, first 65,536 held-out tokens, θ = 0.7. One set of latents is kept and all
-others are set to zero. "Random" is three random sets of the same size. Product-space NMSE,
-1 = nothing reconstructed. Values are seed 0 / seed 1.
+All five seeds, first 65,536 held-out tokens, θ = 0.7. One set of latents is kept and all
+others are set to zero, without retraining. "Random" is three random sets of the same size
+per seed. Product-space NMSE, 1 = nothing reconstructed; mean ± standard deviation over the
+five seeds (`runs/seed_study/ablate_summary.json`).
 
-| | Bilinear (all latents: 0.407 / 0.408) | random | TopK (all latents: 0.319 / 0.320) | random |
+| | Bilinear (all latents: 0.406) | random | TopK (all latents: 0.319) | random |
 | --- | --- | --- | --- | --- |
-| Stable set only (31% of bilinear latents, 34% of TopK latents) | 0.936 / 0.936 | 0.789 / 0.791 | 0.593 / 0.580 | 0.861 / 0.868 |
-| Unstable set only (40% of latents in both) | 0.531 / 0.557 | 0.727 / 0.714 | 0.971 / 0.971 | 0.872 / 0.789 |
-| Stable set removed | 0.450 / 0.451 | 0.550 / 0.552 | 0.879 / 0.882 | 0.607 / 0.592 |
-| Unstable set removed | 0.829 / 0.806 | 0.604 / 0.619 | 0.415 / 0.409 | 0.594 / 0.688 |
+| Stable set only (31% of bilinear latents, 34% of TopK latents) | 0.936 ± 0.001 | 0.785 ± 0.006 | 0.589 ± 0.006 | 0.851 ± 0.032 |
+| Unstable set only (40% of latents in both) | 0.540 ± 0.011 | 0.727 ± 0.008 | 0.970 ± 0.001 | 0.822 ± 0.036 |
+| Stable set removed | 0.451 ± 0.002 | 0.556 ± 0.006 | 0.879 ± 0.002 | 0.620 ± 0.050 |
+| Unstable set removed | 0.825 ± 0.017 | 0.607 ± 0.010 | 0.414 ± 0.003 | 0.651 ± 0.042 |
 
-The pattern is opposite in the two models. In the TopK SAE the latents that reproduce are
-the ones doing the reconstruction, and the unstable 40% contribute almost nothing. In the
-bilinear autoencoder the stable 31% contribute almost nothing and the unstable 40% carry
-most of what the model reconstructs. The same holds at θ = 0.49 (bilinear: stable set, 55%
-of latents, 0.838 / 0.815 against 0.639 / 0.638 for random sets; unstable set, 21%,
-0.670 / 0.678 against 0.843 / 0.851). The random-set baselines for TopK vary by up to 0.1
-between draws.
+The pattern is opposite in the two models, and the same in every seed. In the TopK SAE the
+latents that reproduce are the ones doing the reconstruction, and the unstable 40%
+contribute almost nothing. In the bilinear autoencoder the stable 31% contribute almost
+nothing and the unstable 40% carry most of what the model reconstructs. The same holds at
+θ = 0.49 (bilinear: stable set, 55% of latents, 0.836 ± 0.013 against 0.634 ± 0.009 for
+random sets; unstable set, 21%, 0.666 ± 0.010 against 0.847 ± 0.006). The random-set
+baselines for TopK vary by up to 0.1 between draws, because a few high-norm latents carry
+much of its reconstruction.
 
 What distinguishes the two groups (medians per group, θ = 0.7, mean over five seeds):
 

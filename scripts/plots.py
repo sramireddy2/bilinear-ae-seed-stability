@@ -243,12 +243,12 @@ def ablation_figure(runs: pathlib.Path, out: pathlib.Path, theta: str = "0.7"):
             ys = [r["table"][key]["nmse_product"] for r in recs]
             rs = [r["table"][key]["random_same_size"]["mean"] for r in recs]
             share = sum(r["table"][key]["latents"] for r in recs) / len(recs) / k_total
-            ax.bar(i - 0.2, sum(ys) / len(ys), width=0.36, color=COLOR[kind], label=f"only the {g} set kept" if False else None)
+            ax.bar(i - 0.2, sum(ys) / len(ys), width=0.36, color=COLOR[kind])
             ax.bar(i + 0.2, sum(rs) / len(rs), width=0.36, color="#c9c9c9")
             ax.plot([i - 0.2] * len(ys), ys, "o", color=INK, ms=3.5, zorder=3)
             ax.plot([i + 0.2] * len(rs), rs, "o", color=INK, ms=3.5, zorder=3)
-            ax.text(i - 0.2, sum(ys) / len(ys) + 0.015, f"{sum(ys) / len(ys):.2f}", ha="center", fontsize=8)
-            ax.text(i + 0.2, sum(rs) / len(rs) + 0.015, f"{sum(rs) / len(rs):.2f}", ha="center", fontsize=8)
+            ax.text(i - 0.2, max(ys) + 0.022, f"{sum(ys) / len(ys):.2f}", ha="center", fontsize=8)
+            ax.text(i + 0.2, max(rs) + 0.022, f"{sum(rs) / len(rs):.2f}", ha="center", fontsize=8)
             ax.text(i, -0.05, f"{g} set only\n({share:.0%} of latents)", ha="center", va="top", fontsize=9,
                     transform=ax.get_xaxis_transform())
         ax.axhline(full, color=INK, lw=1, ls="--")

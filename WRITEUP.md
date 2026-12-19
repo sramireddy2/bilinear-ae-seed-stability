@@ -77,12 +77,13 @@ units.
 ![Error with only one set of latents kept](figures/ablation_sets.png)
 
 *Product-space error when only the stable or only the unstable latents are kept, against
-random sets of the same size (grey). Dots are two seeds. Dashed line: all latents.*
+random sets of the same size (grey). Dots are the five seeds. Dashed line: all latents.*
 
 Keeping only the stable 31% of bilinear latents gives an error of 0.94, worse than a random
-31% (0.79). Keeping only the unstable 40% gives 0.54, close to the full model's 0.41. The
+31% (0.79). Keeping only the unstable 40% gives 0.54, against 0.73 for a random 40% and 0.41
+for the full model. The
 TopK SAE is the reverse: its stable 34% alone reach 0.59 and its unstable 40% alone reach
-0.97. So "a third of the latents are stable" means opposite things for the two models. In
+0.97. This holds in all five seeds (standard deviations 0.001 to 0.011). So "a third of the latents are stable" means opposite things for the two models. In
 the bilinear model the part of the dictionary that does the work is the part that does not
 reproduce latent by latent.
 
@@ -159,7 +160,7 @@ training cache I extracted is too small for it.
   0.49 and 0.7 for both.
 - The ± values are over five anchor seeds that share runs, so they understate the
   uncertainty.
-- The ablation zeroes latents without retraining, on two seeds, with three random sets per
+- The ablation zeroes latents without retraining, with three random sets per seed as the
   baseline.
 - The matched-L0 comparison switches bilinear latents off after training. A bilinear model
   trained with a hard sparsity constraint could do better; the curve is a lower bound on
