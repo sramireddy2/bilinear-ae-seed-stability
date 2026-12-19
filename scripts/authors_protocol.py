@@ -49,8 +49,9 @@ def main():
             with torch.no_grad():
                 for b in batches:
                     x = b.cuda().to(dtype)
-                    _, m = ae.loss_fn(x, torch.zeros((), device=x.device))
-                    vals.append(float(m["mse"]))
+                    # the body of their loss_fn, without torch.compile (same formula and dtype)
+                    recon_sq, cross, target = ae.reconstruction(ae(x), x)
+                    vals.append(float(((recon_sq - 2 * cross + target) / target.clamp_min(1e-6)).mean()))
             row[label] = {"first_batch": vals[0], "mean": sum(vals) / len(vals), "batches": vals}
         rows.append(row)
         print(json.dumps(row), flush=True)
