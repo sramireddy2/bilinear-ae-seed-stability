@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilinear autoencoder seed stability</title>
+<meta name="claude:search" content="A short research write-up on whether the latents of bilinear autoencoders reappear when the model is retrained with a different random seed, compared with TopK sparse autoencoders, and how the two compare at matched sparsity. Text with tables and five figures, read top to bottom. Interpretability research note.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Source+Serif+4:wght@600&display=swap">
+<style>
+:root {
+  /* one reading column, tables and figures allowed to be a little wider; light only, because the figures are */
+  --paper: #fbfbf9; --ink: #1c2126; --muted: #5b6570; --rule: #dcdfe3; --accent: #1f6fd0; --band: #f1f3f5;
+  --display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--body); }
+main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 2.1rem; margin: 0 0 0.75rem; font-weight: 600; }
+h2 { font-size: 1.45rem; margin: 2.75rem 0 0.6rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); font-weight: 600; }
+h3 { font-size: 1.15rem; margin: 1.75rem 0 0.4rem; }
+p, ul, ol { margin: 0 0 1rem; }
+li { margin-bottom: 0.35rem; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+em { color: var(--muted); }
+p > em:only-child { display: block; font-size: 0.9rem; font-style: normal; }
+code { font: 0.88em ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--band); padding: 0.08em 0.3em; border-radius: 3px; }
+img { display: block; max-width: 100%; height: auto; margin: 1.25rem auto 0.5rem; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+.table { overflow-x: auto; margin: 0 0 1.25rem; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.45rem 0.7rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; border-bottom: 2px solid var(--ink); }
+#takeaway + p { background: var(--band); border-left: 3px solid var(--accent); padding: 1rem 1.15rem; border-radius: 0 4px 4px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="are-bilinear-autoencoder-latents-reproducible-across-seeds-and-how-do-they-compare-to-saes-at-matched-sparsity">Are bilinear autoencoder latents reproducible across seeds, and how do they compare to SAEs at matched sparsity?</h1>
+<p><em>A small extension of Dooms, Gauderis et al., "Bilinear autoencoders find interpretable
+manifolds" (arXiv 2605.08891). Draft, 2026-12-19. Full tables: RESULTS.md.</em></p>
+<h2 id="takeaway">Takeaway</h2>
+<p>By the standard definition, a bilinear autoencoder's latents reappear across random seeds
+about as often as a TopK SAE's: 31% against 34% of latents are found in all four other
+seeds at cosine 0.7, with 0% for untrained autoencoders. But the two models reproduce
+different things. In the TopK SAE the latents that reproduce are the ones doing the
+reconstruction. In the bilinear autoencoder, at the default training length, they are
+mostly small near-copies of single hidden units: kept alone they reconstruct almost nothing
+(error 0.94 against 0.41 for the full model), while the 40% of latents that reproduce in no
+other seed carry most of the reconstruction. Those unstable latents do share part of their
+subspace across seeds. At matched sparsity the bilinear model is far behind: with 32
+latents switched on per token its error is PH2_BIL32 against PH2_TOPK32 for the TopK SAE.
+The main caveat is training length: the authors' longer-trained released model has almost
+none of the near-copies, so the seed result should be re-measured at full length before it
+is taken as a property of the method.</p>
+<h2 id="setup">Setup</h2>
+<ul>
+<li>Model and data as in the paper: <code>Qwen/Qwen3.5-0.8B</code>, layer 18, MLP input, FineWeb-Edu.
+  The authors' code is used unmodified at a pinned commit.</li>
+<li>Five seeds each of the composite bilinear autoencoder (8,192 latents, Hoyer weight 0.3)
+  and the TopK SAE (k = 32, 8,192 latents), at the released default training length
+  (1,024 steps, 8.4M tokens). Only the initialisation differs between seeds.</li>
+<li>Seed analysis after Gerasimov et al. (arXiv 2606.12138): a latent is <em>stable</em> if its best
+  cosine match is at least θ in every other seed, <em>unstable</em> if in none. Bilinear latents
+  are compared as symmetric forms.</li>
+<li>Every number has a baseline next to it: untrained autoencoders, the same seed trained
+  twice, autoencoders trained on a randomly initialised Qwen, random sets of latents.</li>
+<li>Evaluation on 250,367 held-out tokens that share no sequence with the training cache.
+  Errors are product-space NMSE (the paper's metric), so the two model types are on one
+  scale.</li>
+<li>Predictions were written down before any training run; they are scored at the end.</li>
+</ul>
+<h2 id="1-the-stable-fractions-are-similar">1. The stable fractions are similar</h2>
+<p><img alt="Stable fraction against the match threshold" src="figures/stability_vs_threshold.png" /></p>
+<p><em>Left: fraction of latents found in every other seed, counting any match. Right: the same
+after latents that are near-copies of each other within one seed are merged. Dashed: the
+same autoencoders trained on a randomly initialised Qwen (two seeds). Dotted: untrained
+autoencoders.</em></p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Stable fraction</th>
+<th>θ = 0.49</th>
+<th>θ = 0.7</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bilinear, any match counts</td>
+<td>0.555 ± 0.007</td>
+<td>0.310 ± 0.001</td>
+</tr>
+<tr>
+<td>TopK, any match counts</td>
+<td>0.618 ± 0.005</td>
+<td>0.339 ± 0.003</td>
+</tr>
+<tr>
+<td>Bilinear, near-copies merged</td>
+<td>0.434</td>
+<td>0.197</td>
+</tr>
+<tr>
+<td>TopK, near-copies merged</td>
+<td>0.618</td>
+<td>0.339</td>
+</tr>
+<tr>
+<td>Untrained autoencoders, either type</td>
+<td>0.000</td>
+<td>0.000</td>
+</tr>
+</tbody>
+</table></div>
+<p>Which thresholds are comparable is a judgement call. Forms built from vectors that match at
+cosine 0.7 match at 0.49, so one can argue for comparing bilinear at 0.49 with TopK at 0.7,
+which favours the bilinear model (0.56 against 0.34). At equal thresholds the two are close.
+I do not think either reading settles it, because of what follows.</p>
+<h2 id="2-what-reproduces-in-the-bilinear-model-is-mostly-copies-of-single-hidden-units">2. What reproduces in the bilinear model is mostly copies of single hidden units</h2>
+<p>30% of the bilinear latents have another latent in the same run at |cosine| ≥ 0.9. For the
+TopK SAE that number is 0.0%. The copies are several latents reading the same hidden unit
+(98% share their top hidden unit with their copy), and 45% of the 16,384 hidden units are
+read by no latent at all. The stable latents are mostly these copies: 61% of stable latents
+have a near-copy in their own run, against 5% of unstable ones. Stable
+latents are small, sparse and close to rank two; unstable ones are large, dense and mix
+about 20 hidden units.</p>
+<p>The copies are a feature of the short training, not of the architecture: the authors'
+released model, trained 8 to 16 times longer, has 1.5% near-copies and 367 unused hidden
+units.</p>
+<h2 id="3-the-stable-bilinear-latents-carry-little-of-the-reconstruction">3. The stable bilinear latents carry little of the reconstruction</h2>
+<p><img alt="Error with only one set of latents kept" src="figures/ablation_sets.png" /></p>
+<p><em>Product-space error when only the stable or only the unstable latents are kept, against
+random sets of the same size (grey). Dots are the five seeds. Dashed line: all latents.</em></p>
+<p>Keeping only the stable 31% of bilinear latents gives an error of 0.94, worse than a random
+31% (0.79). Keeping only the unstable 40% gives 0.54, against 0.73 for a random 40% and 0.41
+for the full model. The
+TopK SAE is the reverse: its stable 34% alone reach 0.59 and its unstable 40% alone reach
+0.97. This holds in all five seeds (standard deviations 0.001 to 0.011). So "a third of the latents are stable" means opposite things for the two models. In
+the bilinear model the part of the dictionary that does the work is the part that does not
+reproduce latent by latent.</p>
+<h2 id="4-the-unstable-bilinear-latents-share-part-of-their-subspace">4. The unstable bilinear latents share part of their subspace</h2>
+<p><img alt="Cross-seed explained variance" src="figures/subspace_ev_composite.png" /></p>
+<p><em>How much of one seed's unstable set is captured by the top-r directions of another seed's
+unstable set (solid blue), against the same-seed ceiling (dotted blue), random latents of
+the other seed (grey) and a random subspace (dotted grey). Dashed black: the stable sets.</em></p>
+<p>At rank 512 another seed's unstable set captures 0.31 of the variance of this seed's
+unstable set. Random latents of the other seed capture 0.11, the same seed's own top
+directions 0.49. So the unstable latents are not noise: about 60% of the subspace they span
+is found again in another seed, although the individual latents are not. This matches what
+Gerasimov et al. report for SAEs. For the TopK SAE in this setup the same test has little
+power, because any few thousand directions nearly span a 1,024-dimensional space.</p>
+<h2 id="5-two-controls-that-changed-how-i-read-the-metrics">5. Two controls that changed how I read the metrics</h2>
+<p><strong>A collapsed dictionary scores as fully stable.</strong> Bilinear autoencoders trained on a
+randomly initialised Qwen reconstruct nothing (error 1.00), yet 98% of their latents are
+"stable" at 0.7. Their 8,192 latents have collapsed into about 60 distinct forms, which are
+the same in both seeds. TopK SAEs on the same activations show 0.5% stable. A stable
+fraction therefore has to be read together with the number of distinct latents and the
+reconstruction error.</p>
+<p><strong>The paper's global similarity does not separate real from random.</strong> Sim_F (the paper's
+Eq. 5) is 0.83 between bilinear seeds and 0.81 between the random-weights-model
+autoencoders. For SAEs it is 1.00 before any training.</p>
+<p><img alt="Global similarity with its baselines" src="figures/global_similarity.png" /></p>
+<h2 id="6-at-matched-sparsity-the-bilinear-model-is-far-behind">6. At matched sparsity the bilinear model is far behind</h2>
+<p><img alt="Error against L0" src="figures/error_vs_l0.png" /></p>
+<p><em>Bilinear latents are switched off after training, keeping the k per token that deviate
+most from their resting value. SAE points are separately trained models.</em></p>
+<p>PH2_SECTION</p>
+<h2 id="reproduction-of-the-papers-numbers">Reproduction of the paper's numbers</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Paper</th>
+<th>Here (training tokens)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authors' pretrained composite</td>
+<td>0.352</td>
+<td>0.357</td>
+</tr>
+<tr>
+<td>TopK k = 32, vector space</td>
+<td>0.1748</td>
+<td>0.1753</td>
+</tr>
+<tr>
+<td>TopK k = 32, product space</td>
+<td>0.3194</td>
+<td>0.3188</td>
+</tr>
+<tr>
+<td>Composite, retrained at the released defaults</td>
+<td>0.3809</td>
+<td>0.4067 ± 0.0007 (5 seeds)</td>
+</tr>
+<tr>
+<td>Dense-C ("quadratic"), retrained</td>
+<td>0.3301</td>
+<td>0.3450</td>
+</tr>
+<tr>
+<td>Atomic, retrained</td>
+<td>0.3965</td>
+<td>0.4320</td>
+</tr>
+</tbody>
+</table></div>
+<p>The pretrained model and the TopK baseline reproduce to three decimals. The retrained
+bilinear models are 5% to 9% worse than the paper's Fig. 4. This is not an evaluation
+difference (the error formula agrees with an explicit computation and with the authors' own
+code to 2e-15, and scoring exactly as their figure script does changes nothing). The likely
+cause is training length: the paper's appendix lists twice as many steps as the released
+config runs, and in a sweep the error is still falling by about 0.035 per doubling of steps
+at the default length. I could not confirm this with a run at twice the length, because the
+training cache I extracted is too small for it.</p>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><strong>Training length.</strong> All seed runs use the released default length. The retrained
+  bilinear models are worse than the paper's and have 30% near-copy latents against 1.5% in
+  the authors' longer-trained model. The bilinear seed results may look different at full
+  length. This is the first thing to re-measure.</li>
+<li>One model, one layer, one dictionary size, one k and one Hoyer weight for the seed study.</li>
+<li>Four other seeds per latent, so the reappearance score takes five values. Gerasimov et al.
+  use 95.</li>
+<li>Cosine thresholds are applied in spaces of very different dimension (1,024 for SAE
+  directions, 524,800 for symmetric forms). No threshold mapping is clearly right; I report
+  0.49 and 0.7 for both.</li>
+<li>The ± values are over five anchor seeds that share runs, so they understate the
+  uncertainty.</li>
+<li>The ablation zeroes latents without retraining, with three random sets per seed as the
+  baseline.</li>
+<li>The matched-L0 comparison switches bilinear latents off after training. A bilinear model
+  trained with a hard sparsity constraint could do better; the curve is a lower bound on
+  the method, not a verdict.</li>
+<li>The examples were read by one person who could see the labels.</li>
+<li>Not done: downstream cross-entropy when the reconstruction is spliced into the model, and
+  pooling latents across seeds.</li>
+</ul>
+<h2 id="predictions-scored">Predictions, scored</h2>
+<p>Seven predictions were recorded before training. Four were right (TopK stable fraction;
+shared unstable subspace; bilinear far worse at matched L0; Hoyer ranges do not overlap).
+Two were wrong, both in the same direction: I expected the bilinear latents to be clearly
+less stable than TopK's (0.1 to 0.3 at 0.49, under 0.1 at 0.7) and they were 0.56 and 0.31.
+I had not anticipated that many bilinear latents are copies of single hidden units, which
+reproduce well. PH2_PRED6</p>
+<h2 id="code">Code</h2>
+<p>Repository: REPO_LINK. Every number is in a JSON record under <code>runs/</code> with the commit hash,
+configuration and seed. <code>python -m pytest tests -q</code> runs the unit tests of every metric
+against explicit computation on small sizes.</p>
+</main>
+</body>
+</html>

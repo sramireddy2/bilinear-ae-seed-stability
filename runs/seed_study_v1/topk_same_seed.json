@@ -1,0 +1,362 @@
+{
+  "name": "topk_same_seed",
+  "kind": "topk",
+  "config": {
+    "layer": 18,
+    "kind": "topk",
+    "d_model": 1024,
+    "d_latent": 8192,
+    "d_hidden": null,
+    "hoyer": 0,
+    "hook": "mlp",
+    "tags": [
+      "seed0"
+    ],
+    "tiles": 4,
+    "k": 32,
+    "penalty": 0.1
+  },
+  "runs": [
+    "/home/ubuntu/bae/third_party/manifolds/_weights/qwen3.5-0.8b/topk-l18-x8-k32-h0-seed0",
+    "/home/ubuntu/bae/third_party/manifolds/_weights/qwen3.5-0.8b/topk-l18-x8-k32-h0-seed0-rep"
+  ],
+  "tags": [
+    [
+      "seed0"
+    ],
+    [
+      "seed0",
+      "rep"
+    ]
+  ],
+  "n_runs": 2,
+  "absolute_cosine": false,
+  "primary_thetas": [
+    0.7
+  ],
+  "eps": 0.05,
+  "commit": "1fe036f54d31c9e5da0855aa66d530e0a3f0ced3",
+  "authors_commit": "9521b897496b0287af0203415dbc127b4b74ca66",
+  "seconds": 4.3,
+  "result": {
+    "stability": [
+      {
+        "theta": 0.3,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.35,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.4,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.45,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.49,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.5,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.55,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.6,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.65,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.7,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.75,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.8,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.85,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      },
+      {
+        "theta": 0.9,
+        "stable": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "unstable": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "n": 2
+        },
+        "mean_p": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "n": 2
+        }
+      }
+    ],
+    "global_similarity": [
+      {
+        "a": 0,
+        "s": 1,
+        "paper_eq5": 1.0,
+        "code_unsquared": 1.0,
+        "sim_h_code": 1.0
+      }
+    ],
+    "best_match_quantiles": {
+      "0.05": 0.9999998807907104,
+      "0.25": 0.9999999403953552,
+      "0.5": 1.0,
+      "0.75": 1.0,
+      "0.95": 1.0000001192092896
+    },
+    "hungarian_vs_max": [
+      {
+        "other": 1,
+        "iou@0.7": 1.0,
+        "mean_assigned_cos": 1.0000000055224518
+      }
+    ],
+    "by_theta": {
+      "0.7": {
+        "set_sizes": {
+          "stable": [
+            8192,
+            8192
+          ],
+          "unstable": [
+            0,
+            0
+          ]
+        },
+        "ev": {
+          "size": 0,
+          "note": "a stable or unstable set is empty at this threshold"
+        },
+        "effective_rank": {
+          "size": 0
+        }
+      }
+    },
+    "random_subspace_ev": {
+      "ambient_dim": 1024,
+      "by_rank": {
+        "1": 0.0009765625,
+        "2": 0.001953125,
+        "4": 0.00390625,
+        "8": 0.0078125,
+        "16": 0.015625,
+        "32": 0.03125,
+        "64": 0.0625,
+        "128": 0.125,
+        "256": 0.25,
+        "512": 0.5,
+        "768": 0.75,
+        "1024": 1.0,
+        "2048": 2.0,
+        "4096": 4.0,
+        "8192": 8.0
+      }
+    }
+  },
+  "nulls": {}
+}

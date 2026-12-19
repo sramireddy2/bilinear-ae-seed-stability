@@ -8,6 +8,7 @@
 #   bash infra/gpu_run.sh phase2b   # two more seeds for every Phase 2 setting
 #   bash infra/gpu_run.sh phase0b   # training-length check on the Phase 0 gap
 #   bash infra/gpu_run.sh examples  # example tokens for stable and unstable latents
+#   bash infra/gpu_run.sh long      # three seeds of each model at twice the default training length
 #
 # Run from the repository root on the instance.
 # MODEL chooses the base model; HOURS_LIMIT (setup stage) schedules a hard shutdown.
@@ -207,6 +208,61 @@ phase2b)
   log "phase2b done"
   ;;
 
+long)
+  # The paper's appendix lists 2,048 training steps; the released config runs 1,024. This
+  # stage trains three seeds of each model for 2,048 steps on a larger cache and repeats
+  # the seed analysis, next to the same analysis on the first three 1,024-step seeds.
+  NB=2176                                   # batches extracted: 2,048 steps plus spare
+  LCACHE="$AUTH/_activations/$BASE-l18-mlp-b$NB"
+  if [ ! -f "$LCACHE/manifest.json" ]; then
+    if [ -d "$RCACHE" ]; then
+      log "remove the random-model cache to make room (phase1 rebuilds it from the stored sequences)"
+      rm -rf "$RCACHE"
+    fi
+    log "extract training cache of $NB batches"
+    mv "$CACHE" "$CACHE-b1280"              # the authors' extractor writes to a fixed folder name
+    if ! (cd "$AUTH" && uv run extract model_name="$MODEL" layer=18 steps=$NB) > "$LOGS/extract-long.log" 2>&1; then
+      rm -rf "$CACHE"; mv "$CACHE-b1280" "$CACHE"
+      log "FAILED extraction of the larger cache; the first cache is back in place"; exit 1
+    fi
+    mv "$CACHE" "$LCACHE"; mv "$CACHE-b1280" "$CACHE"
+  fi
+  HELD="$DATA/eval-heldout-long"
+  [ -f "$HELD/manifest.json" ] || $PY "$REPO/scripts/filter_eval.py" --eval "$DATA/eval-heldout" --exclude "$LCACHE" --out "$HELD" | tee -a "$LOGS/driver.log"
+
+  LC=(); LT=(); SC=(); ST=()
+  for s in 0 1 2; do
+    train topk-l18-x8-k32-h0-steps2048-seed$s activations=$LCACHE model_name=$MODEL autoencoder.kind=topk autoencoder.d_latent=8192 \
+        autoencoder.hoyer=0 autoencoder.k=32 seed=$s steps=2048 "autoencoder.tags=[steps2048,seed$s]"
+    train composite-l18-x16-b8-h3e-1-steps2048-seed$s activations=$LCACHE model_name=$MODEL autoencoder.kind=composite \
+        autoencoder.d_hidden=16384 autoencoder.d_latent=8192 autoencoder.hoyer=0.3 seed=$s steps=2048 "autoencoder.tags=[steps2048,seed$s]"
+    LC+=("$W/composite-l18-x16-b8-h3e-1-steps2048-seed$s"); LT+=("$W/topk-l18-x8-k32-h0-steps2048-seed$s")
+    SC+=("$W/composite-l18-x16-b8-h3e-1-seed$s");           ST+=("$W/topk-l18-x8-k32-h0-seed$s")
+  done
+  for d in "${LC[@]}" "${LT[@]}" "${SC[@]}" "${ST[@]}" "$W/composite-l18-x16-b8-h3e-1"; do
+    [ -d "$d" ] || continue
+    score "$d" "$HELD" "$RUNS/long/heldout/$(basename "$d").json"
+    score "$d" "$DATA/cache-head" "$RUNS/long/cache_head/$(basename "$d").json"
+  done
+  $PY "$REPO/scripts/table.py" "$RUNS/long" | tee "$RUNS/long/table.txt"
+
+  S="$REPO/scripts/seed_study.py"
+  [ -f "$RUNS/seed_study/composite_long.json" ]   || $PY $S --runs "${LC[@]}" --name composite_long --hungarian-all > "$LOGS/study-long.log" 2>&1
+  [ -f "$RUNS/seed_study/composite_3seeds.json" ] || $PY $S --runs "${SC[@]}" --name composite_3seeds --hungarian-all >> "$LOGS/study-long.log" 2>&1
+  [ -f "$RUNS/seed_study/topk_long.json" ]        || $PY $S --runs "${LT[@]}" --name topk_long --hungarian-all >> "$LOGS/study-long.log" 2>&1
+  [ -f "$RUNS/seed_study/topk_3seeds.json" ]      || $PY $S --runs "${ST[@]}" --name topk_3seeds --hungarian-all >> "$LOGS/study-long.log" 2>&1
+  [ -f "$RUNS/seed_study/composite_long_duplicates.json" ] || $PY "$REPO/scripts/duplicates.py" --runs "${LC[@]}" \
+      --out "$RUNS/seed_study/composite_long_duplicates.json" >> "$LOGS/study-long.log" 2>&1
+  A="$REPO/scripts/ablate_sets.py"
+  for s in 0 1 2; do
+    for pair in "composite_long ${LC[$s]}" "composite_3seeds ${SC[$s]}" "topk_long ${LT[$s]}" "topk_3seeds ${ST[$s]}"; do
+      set -- $pair
+      [ -f "$RUNS/seed_study/$1_ablate_seed$s.json" ] || $PY $A --study "$RUNS/seed_study/$1" --ae "$2" --run $s --eval "$HELD" \
+          --thetas 0.49 0.7 --out "$RUNS/seed_study/$1_ablate_seed$s.json" >> "$LOGS/study-long.log" 2>&1
+    done
+  done
+  log "long done"
+  ;;
 phase0b)
   # Follow-up to the Phase 0 gap (retrained bilinear models 5-9% above Fig. 4):
   # how the composite error depends on training length, and the atomic model at the size

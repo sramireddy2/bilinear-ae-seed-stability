@@ -244,3 +244,40 @@ def test_ablate_sets_cli(tmp_path, kind, kw):
             X = torch.einsum("ni,nj->nij", acts, acts)
             direct = ((Xh - X).square().sum((1, 2)) / acts.square().sum(1).square()).mean().item()
     assert abs(direct - r["full"]["nmse_product"]) < 1e-4
+
+
+def test_filter_eval_drops_exactly_the_shared_sequences(tmp_path):
+    """Held-out sequences that also sit in a training cache are removed, with their tokens,
+    and the remaining tokens still point at the right sequence."""
+    import json
+    import subprocess
+    import sys
+
+    import torch
+    from safetensors.torch import load_file, save_file
+
+    g = torch.Generator().manual_seed(0)
+    seqs = torch.randint(0, 1000, (6, 5), generator=g, dtype=torch.int32)
+    seq_idx = torch.arange(6, dtype=torch.int32).repeat_interleave(4)          # 4 tokens kept per sequence
+    pos = torch.arange(1, 5, dtype=torch.int32).repeat(6)
+    acts = seq_idx[:, None].float() * 10 + pos[:, None].float() + torch.zeros(24, 3)
+    ev, cache = tmp_path / "ev", tmp_path / "cache"
+    ev.mkdir(); cache.mkdir()
+    save_file({"acts": acts, "seq_idx": seq_idx, "pos": pos}, str(ev / "eval.safetensors"))
+    save_file({"sequences": seqs}, str(ev / "sequences.safetensors"))
+    (ev / "manifest.json").write_text(json.dumps({"n_sequences": 6, "total_tokens": 24}))
+    other = torch.randint(0, 1000, (4, 5), generator=g, dtype=torch.int32)
+    save_file({"sequences": torch.cat([other, seqs[[1, 4]]])}, str(cache / "sequences.safetensors"))
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(root / "scripts" / "filter_eval.py"), "--eval", str(ev), "--exclude", str(cache),
+                        "--out", str(tmp_path / "out"), "--min-tokens", "1"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = load_file(str(tmp_path / "out" / "eval.safetensors"))
+    kept = load_file(str(tmp_path / "out" / "sequences.safetensors"))["sequences"]
+    assert torch.equal(kept, seqs[[0, 2, 3, 5]])
+    assert out["acts"].shape[0] == 16
+    original = torch.tensor([0, 2, 3, 5])[out["seq_idx"].long()]              # new index -> original sequence
+    assert torch.equal(out["acts"][:, 0], original.float() * 10 + out["pos"].float())
+    m = json.loads((tmp_path / "out" / "manifest.json").read_text())
+    assert m["n_sequences"] == 4 and m["total_tokens"] == 16 and m["sequences_dropped_as_training_here"] == 2

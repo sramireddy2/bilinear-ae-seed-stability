@@ -1,0 +1,88 @@
+{
+  "autoencoder": "/home/ubuntu/bae/third_party/manifolds/_weights/qwen3.5-0.8b/topk-std-l18-x8-k128-h0-adam-lr0.001-seed1",
+  "config": {
+    "layer": 18,
+    "kind": "topk-std",
+    "d_model": 1024,
+    "d_latent": 8192,
+    "d_hidden": null,
+    "hoyer": 0.0,
+    "hook": "mlp",
+    "tags": [
+      "adam",
+      "lr0.001",
+      "seed1"
+    ],
+    "tiles": 4,
+    "k": 128,
+    "penalty": 0.1
+  },
+  "eval_set": "/home/ubuntu/bae/data/cache-head",
+  "eval_manifest": {
+    "model_name": "Qwen/Qwen3.5-0.8B",
+    "layer": 18,
+    "hook": "mlp",
+    "dataset_name": "HuggingFaceFW/fineweb-edu",
+    "dataset_subset": "sample-10BT",
+    "sequence_length": 256,
+    "seed": 0,
+    "shard_size": 262144,
+    "total_steps": 1280,
+    "total_tokens": 65536,
+    "source_cache": "/home/ubuntu/bae/third_party/manifolds/_activations/qwen3.5-0.8b-l18-mlp",
+    "part": "head",
+    "note": "training-cache tokens, not held out"
+  },
+  "tokens_used": 65536,
+  "device": "cuda",
+  "commit": "b570c38a437237aa05107204d9b3797b73160cd7",
+  "authors_commit": "9521b897496b0287af0203415dbc127b4b74ca66",
+  "torch": "2.16.0+cu132",
+  "seconds": 0.7,
+  "metrics": {
+    "kind": "topk-std",
+    "tokens": 65536,
+    "k": 8192,
+    "topk_k": 128,
+    "nmse_vector": {
+      "mean": 0.10251782191059533,
+      "sem": 0.00013544022645964877,
+      "n": 65536
+    },
+    "nmse_product": {
+      "mean": 0.19375866661445684,
+      "sem": 0.00023750015749983644,
+      "n": 65536
+    },
+    "recon_norm_ratio": {
+      "mean": 0.8986269473011816,
+      "sem": 0.0001759912876093925,
+      "n": 65536
+    },
+    "l0": {
+      "mean": 128.0,
+      "sem": 0.0,
+      "n": 65536
+    },
+    "hoyer_latent_batch": {
+      "alive_only": 0.07575319655685409,
+      "dead_as_zero": 0.07570694870524208
+    },
+    "hoyer_latent_all": {
+      "alive_only": 0.08187830281461933,
+      "dead_as_zero": 0.08187830281461933
+    },
+    "hoyer_token": {
+      "mean": 0.08487090663629915,
+      "sem": 2.56720165703306e-05,
+      "n": 65536
+    },
+    "hoyer_token_contribution_scaled": {
+      "mean": 0.08487090664016647,
+      "sem": 2.5672016603435875e-05,
+      "n": 65536
+    },
+    "never_fired": 0,
+    "negative_activation_share": 0.0
+  }
+}
