@@ -76,6 +76,7 @@ def analyse(grams, n, absolute, *, ranks, primary_thetas, subsamples, hungarian,
            "redundancy": study.redundancy(grams, n, absolute),
            "global_similarity": study.global_similarity(grams, n, sim_h_topk=sim_h_topk),
            "best_match_quantiles": study.null_calibration(best, quantiles=(0.05, 0.25, 0.5, 0.75, 0.95))}
+    out["stability_dedup"] = [study.dedup_stability(grams, n, absolute, lv, sorted(THETAS)) for lv in (0.9, 0.8)]
     if hungarian:
         out["hungarian_vs_max"] = study.hungarian_check(grams, n, absolute, primary_thetas)
     if hungarian_all:

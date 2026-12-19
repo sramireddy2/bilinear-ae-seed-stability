@@ -181,3 +181,21 @@ def test_hungarian_pairs_duplicates_and_redundancy_counts_them():
     red = study.redundancy(grams, 2, False)
     assert abs(red["has_duplicate@0.95"]["mean"] - 20 / 30) < 1e-9
     assert abs(red["distinct_share@0.95"]["mean"] - 20 / 30) < 1e-9      # 10 merged features + 10 singletons
+
+
+def test_dedup_counts_each_duplicated_feature_once():
+    """Run A: 10 shared features, each present 3 times, plus 30 unshared latents.
+    Run B: the 10 shared features once, plus 30 unshared latents. Per latent, 30 of 60 in A
+    are stable; per distinct latent, 10 of 40."""
+    g = torch.Generator().manual_seed(4)
+    feats = _unit(torch.randn(10, D, generator=g))
+    A = torch.cat([_unit(torch.cat([feats] * 3) + 0.005 * torch.randn(30, D, generator=g)), _unit(torch.randn(30, D, generator=g))])
+    B = torch.cat([_unit(feats + 0.005 * torch.randn(10, D, generator=g)), _unit(torch.randn(30, D, generator=g))])
+    X = [A * 2.0, B]
+    grams = {(a, s): X[a] @ X[s].T for a in range(2) for s in range(2)}
+    raw = study.stability_table(study.best_matches(grams, 2, False), [0.7])[0]
+    assert abs(raw["stable"]["mean"] - (0.5 + 0.25) / 2) < 1e-9                  # A: 30/60, B: 10/40
+    dd = study.dedup_stability(grams, 2, False, 0.9, [0.7])
+    assert dd["distinct_counts"] == [40, 40]
+    assert abs(dd["stability"][0]["stable"]["mean"] - 0.25) < 1e-9
+    assert dd["largest_direct_neighbourhood"] == [3, 1]

@@ -19,6 +19,8 @@ def main():
     root = pathlib.Path(sys.argv[1])
     for path in sorted(root.glob("*.json")):
         rec = json.loads(path.read_text())
+        if "result" not in rec:          # not a seed-study record (for example a characterise.py output)
+            continue
         res = rec["result"]
         print(f"\n=== {rec['name']}: {rec['kind']}, {rec['n_runs']} runs, tags {rec['tags']}, "
               f"{'|cosine|' if rec['absolute_cosine'] else 'cosine'}{', CENTRED' if rec.get('centered') else ''}, commit {rec['commit'][:7]}")
@@ -38,6 +40,11 @@ def main():
             print("  optimal one-to-one (Hungarian) matching, stable / unstable: " + "; ".join(
                 f"{t}: {row_at(res['stability_hungarian'], t)['stable']['mean']:.3f} / {row_at(res['stability_hungarian'], t)['unstable']['mean']:.3f}"
                 for t in (0.3, 0.49, 0.7, 0.9)))
+        for dd in res.get("stability_dedup", []):
+            print(f"  after merging within-run near-duplicates (cosine >= {dd['level']}): {dd['distinct']['mean']:.3f} of latents are distinct; "
+                  "stable / unstable among them: " + "; ".join(
+                      f"{t}: {row_at(dd['stability'], t)['stable']['mean']:.3f} / {row_at(dd['stability'], t)['unstable']['mean']:.3f}"
+                      for t in (0.3, 0.49, 0.7, 0.9)))
         if "redundancy" in res:
             rd = res["redundancy"]
             print(f"  redundancy: mean cosine between different latents within a run {rd['within_mean']['mean']:.3f}, across runs {rd['cross_mean']['mean']:.3f}; "

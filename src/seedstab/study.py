@@ -53,6 +53,49 @@ def best_matches_hungarian(grams: dict, n_runs: int, absolute: bool) -> dict[int
     return {a: torch.stack([rows_out[a][s] for s in range(n_runs) if s != a]) for a in range(n_runs)}
 
 
+def representatives(grams: dict, a: int, absolute: bool, level: float) -> Tensor:
+    """Merge near-duplicate latents of run a: latents joined by a chain of cosines >= level
+    form one group, represented by its largest-norm member. Returns the sorted indices of
+    the representatives."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    c = cos_matrix(grams, a, a, absolute)
+    k = c.shape[0]
+    i, j = (t.cpu().numpy() for t in torch.nonzero(c >= level, as_tuple=True))
+    _, lab = connected_components(coo_matrix((torch.ones(len(i)).numpy(), (i, j)), shape=(k, k)), directed=False)
+    lab = torch.from_numpy(lab).long()
+    norm = grams[(a, a)].diag().double().cpu()
+    order = torch.argsort(norm, descending=True)            # first occurrence of a group = its largest member
+    seen = torch.zeros(int(lab.max()) + 1, dtype=torch.bool)
+    keep = []
+    for idx in order.tolist():
+        if not seen[lab[idx]]:
+            seen[lab[idx]] = True
+            keep.append(idx)
+    return torch.tensor(sorted(keep))
+
+
+def dedup_stability(grams: dict, n_runs: int, absolute: bool, level: float, thetas) -> dict:
+    """Stability table over distinct latents: near-duplicates within each run are merged
+    first (`representatives`), then the usual many-to-one matching is applied."""
+    reps = [representatives(grams, a, absolute, level) for a in range(n_runs)]
+    sub = {(a, s): grams[(a, s)][reps[a].to(grams[(a, s)].device)][:, reps[s].to(grams[(a, s)].device)]
+           for a in range(n_runs) for s in range(n_runs)}
+    k = [grams[(a, a)].shape[0] for a in range(n_runs)]
+    sizes = [len(r) for r in reps]
+    largest = []
+    for a in range(n_runs):
+        c = cos_matrix(grams, a, a, absolute)
+        largest.append(int((c[reps[a].to(c.device)] >= level).sum(1).max().item()))
+    return {"level": level, "distinct": _mean_sd([n / kk for n, kk in zip(sizes, k)]), "distinct_counts": sizes,
+            "largest_direct_neighbourhood": largest,
+            "stability": st_table(sub, n_runs, absolute, thetas)}
+
+
+def st_table(grams: dict, n_runs: int, absolute: bool, thetas) -> list:
+    return stability_table(best_matches(grams, n_runs, absolute), thetas)
+
+
 def center_grams(grams: dict, n_runs: int) -> dict:
     """Grams of the latents after each is scaled to unit norm and the run's mean latent is
     subtracted. Removes any component shared by all latents of a run (for bilinear forms,
