@@ -5,8 +5,10 @@
 #   bash infra/gpu_run.sh phase0    # caches, evaluation set, reproduction runs, gate table
 #   bash infra/gpu_run.sh phase1    # seed study runs + analysis
 #   bash infra/gpu_run.sh phase2    # sparsity sweeps, fair-baseline SAEs, L0 curves
+#   bash infra/gpu_run.sh phase0b   # training-length check on the Phase 0 gap
+#   bash infra/gpu_run.sh examples  # example tokens for stable and unstable latents
 #
-# Run from the repository root on the instance. Untested until the first launch.
+# Run from the repository root on the instance.
 # MODEL chooses the base model; HOURS_LIMIT (setup stage) schedules a hard shutdown.
 set -euo pipefail
 
@@ -169,5 +171,32 @@ phase2)
   $PY "$REPO/scripts/table.py" "$RUNS/phase2" | tee "$RUNS/phase2/table.txt"
   log "phase2 done"
   ;;
+phase0b)
+  # Follow-up to the Phase 0 gap (retrained bilinear models 5-9% above Fig. 4):
+  # how the composite error depends on training length, and the atomic model at the size
+  # the authors' figure script loads (16,384 latents; their README command trains 8,192).
+  names=()
+  for st in 512 768 1216; do
+    train composite-l18-x16-b8-h3e-1-steps$st $COMPOSITE autoencoder.hoyer=0.3 seed=0 steps=$st "autoencoder.tags=[steps$st]"
+    names+=("composite-l18-x16-b8-h3e-1-steps$st")
+  done
+  train atomic-l18-x16-h3e-1-seed0 activations=$CACHE model_name=$MODEL autoencoder.kind=atomic \
+      autoencoder.d_latent=16384 autoencoder.hoyer=0.3 seed=0 'autoencoder.tags=[seed0]'
+  names+=("atomic-l18-x16-h3e-1-seed0")
+  score_all phase0b "${names[@]}"
+  $PY "$REPO/scripts/table.py" "$RUNS/phase0b" | tee "$RUNS/phase0b/table.txt"
+  log "phase0b done"
+  ;;
+
+examples)
+  # top-activating held-out tokens for random stable and unstable latents of seed 0
+  mkdir -p "$RUNS/examples"
+  $PY "$REPO/scripts/examples.py" --study "$RUNS/seed_study/composite" --ae "$W/composite-l18-x16-b8-h3e-1-seed0" \
+      --eval "$DATA/eval-heldout" --theta 0.49 --out "$RUNS/examples/composite_theta0.49.md"
+  $PY "$REPO/scripts/examples.py" --study "$RUNS/seed_study/topk" --ae "$W/topk-l18-x8-k32-h0-seed0" \
+      --eval "$DATA/eval-heldout" --theta 0.7 --out "$RUNS/examples/topk_theta0.7.md"
+  log "examples done"
+  ;;
+
 *) echo "unknown stage $1"; exit 2 ;;
 esac
