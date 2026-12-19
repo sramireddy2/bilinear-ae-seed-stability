@@ -170,8 +170,9 @@ unstable at 0.7 (15% of the unstable set never fires).
 - 98% of the near-copies read the same top hidden unit as their copy (22% for other
   latents), and that unit supplies a median 83% of the summed contributions to the latent's form. Half of the copy pairs
   have opposite sign. The copies are several latents reading one hidden unit.
-- The authors' released model, trained about 8x to 16x longer, has almost none. The
-  duplication is a property of the default-length runs, not of the architecture as such.
+- The copies recede with training, slowly: 22% of latents at 2,048 steps (next section),
+  and almost none in the authors' released model, trained on 8x to 16x more tokens than the
+  default. They are a property of short training, not of the architecture as such.
 - Stable bilinear latents are mostly these copies: at θ = 0.7, 61% ± 1% of stable latents
   have a near-copy (≥ 0.9) in their own run against 5% of unstable ones (50% against 1% at
   θ = 0.49). The median stable latent has a within-run nearest neighbour at cosine 0.95,
