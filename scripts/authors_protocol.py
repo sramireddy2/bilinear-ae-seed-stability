@@ -2,7 +2,9 @@
 
     python scripts/authors_protocol.py --cache _activations/... --ae W/run1 W/run2 ... [--out file.json]
 
-Their protocol: first batch of 8,192 tokens from the training cache, model and activations
+Their protocol: first batch of 8,192 tokens from the training cache (as released, their
+script asks the cache for 8,192 sequences per batch, which yields nothing; 32 sequences of
+256 tokens is the batch the comment in their script describes), model and activations
 cast to bfloat16, `canonicalize()`, then the `mse` reported by `loss_fn`. For comparison the
 same batch is also scored in float32 without `canonicalize()`.
 """
@@ -32,7 +34,7 @@ def main():
     import seedstab.sae  # noqa: F401
 
     man = json.loads((args.cache / "manifest.json").read_text())
-    it = iter(Activations(path=args.cache, batch_size=8192, model_name=man["model_name"], layer=man["layer"], hook=man["hook"]))
+    it = iter(Activations(path=args.cache, batch_size=32, model_name=man["model_name"], layer=man["layer"], hook=man["hook"]))
     batches = [next(it)[0] for _ in range(args.batches)]
     rows = []
     for path in args.ae:
