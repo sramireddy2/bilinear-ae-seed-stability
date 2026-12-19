@@ -150,42 +150,42 @@ def similarity_figure(runs: pathlib.Path, out: pathlib.Path):
 
 
 def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
-    """Error against Hoyer density (both axes), and error against L0."""
-    recs = [load(p) for p in sorted((runs / "phase2" / "heldout").glob("*.json"))] if (runs / "phase2").exists() else []
-    recs += [load(p) for p in sorted((runs / "phase0" / "heldout").glob("*seed0.json"))] if (runs / "phase0" / "heldout").exists() else []
-    recs = [r for r in recs if r["metrics"]["kind"] in ("composite", "topk", "topk-std")]
-    if not recs:
+    """Error against Hoyer density (both axes), and error against L0. Points are means over
+    seeds with one standard deviation as error bars (see scripts/phase2_table.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import phase2_table as p2
+
+    rows = p2.summarise(p2.collect(runs))
+    if not rows:
         return
     # The standard SAE was trained at four learning rates for k = 32; the one chosen on the
     # validation split is the one the other k use. Only that one is drawn.
-    lr_tag = lambda r: next((t for t in r["config"].get("tags", []) if t.startswith("lr")), None)
-    chosen = {lr_tag(r) for r in recs if r["metrics"]["kind"] == "topk-std" and r["config"]["k"] != 32}
-    if len(chosen) == 1:
-        recs = [r for r in recs if r["metrics"]["kind"] != "topk-std" or lr_tag(r) in chosen]
-
-    def err(m):
-        return (m["nmse_product"] if m["kind"].startswith("topk") else m["nmse_product_as_trained"])["mean"]
+    chosen = {r["lr"] for r in rows if r["kind"] == "topk-std" and r["k"] != 32}
+    series = {
+        "composite": sorted((r for r in rows if r["kind"] == "composite"), key=lambda r: r["hoyer_weight"]),
+        "topk": sorted((r for r in rows if r["kind"] == "topk" and r["optimiser"] == "muon"), key=lambda r: r["k"]),
+        "topk-std": sorted((r for r in rows if r["kind"] == "topk-std" and (len(chosen) != 1 or r["lr"] in chosen)),
+                           key=lambda r: r["k"]),
+    }
+    n_seeds = {k: sorted({len(r["seeds"]) for r in v}) for k, v in series.items() if v}
 
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharey=True)
-    for ax, key, title in ((axes[0], "latent", "Per latent, across tokens"), (axes[1], "token", "Per token, across latents")):
-        for kind in ("composite", "topk", "topk-std"):
-            pts = []
-            for r in recs:
-                m, tags = r["metrics"], r["config"].get("tags", [])
-                if m["kind"] != kind or (kind == "topk" and "adam" in tags):
-                    continue
-                x = m["hoyer_latent_batch"]["dead_as_zero"] if key == "latent" else m["hoyer_token"]["mean"]
-                lab = f"k={r['config']['k']}" if kind.startswith("topk") else f"α={r['config']['hoyer']}"
-                pts.append((x, err(m), lab))
-            pts.sort()
-            if pts:
-                ax.plot([p[0] for p in pts], [p[1] for p in pts], "o-", color=COLOR[kind], label=LABEL[kind], ms=5)
-                if kind == "topk-std":
-                    continue                                  # same k as the other SAE series, labelled there
-                for i, (x, y, lab) in enumerate(pts):
-                    off = (7, -3) if kind == "topk" else (0, 7 if i % 2 == 0 else -13)
-                    ax.annotate(lab, (x, y), textcoords="offset points", xytext=off, fontsize=7, color=MUTED,
-                                ha="left" if kind == "topk" else "center")
+    for ax, key, title in ((axes[0], "hoyer_per_latent", "Per latent, across tokens"),
+                           (axes[1], "hoyer_per_token", "Per token, across latents")):
+        for kind, rs in series.items():
+            if not rs:
+                continue
+            x = [r[key]["mean"] for r in rs]
+            y = [r["nmse_product"]["mean"] for r in rs]
+            ax.errorbar(x, y, yerr=[r["nmse_product"]["sd"] for r in rs], xerr=[r[key]["sd"] for r in rs], fmt="o-",
+                        color=COLOR[kind], label=LABEL[kind], ms=5, capsize=2, elinewidth=1)
+            if kind == "topk-std":
+                continue                                  # same k as the other SAE series, labelled there
+            for i, (r, xx, yy) in enumerate(zip(rs, x, y)):
+                lab = f"k={r['k']}" if kind == "topk" else f"α={r['hoyer_weight']}"
+                off = (7, -3) if kind == "topk" else (0, 7 if i % 2 == 0 else -13)
+                ax.annotate(lab, (xx, yy), textcoords="offset points", xytext=off, fontsize=7, color=MUTED,
+                            ha="left" if kind == "topk" else "center")
         ax.set_title(title)
         ax.set_xlabel("Hoyer density (0 = one-hot, 1 = uniform)")
     axes[0].set_ylabel("product-space NMSE (held-out tokens)")
@@ -193,27 +193,29 @@ def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
     fig.savefig(out / "error_vs_hoyer.png")
     plt.close(fig)
 
-    post = sorted((runs / "phase2" / "posthoc").glob("*.json")) if (runs / "phase2" / "posthoc").exists() else []
+    post = p2.posthoc(runs)
     if not post:
         return
     fig, ax = plt.subplots(figsize=(6.5, 4))
-    for path in post:
-        rec = load(path)
-        alpha = rec["config"]["hoyer"]
-        main = alpha == 0.3
-        for mode, ls in (("topk", "-"), ("tau", "--")):
-            rows = [r for r in rec["rows"] if r["decoder"] == "as_trained" and r["off_mode"] == "offset" and r["mode"] == mode]
-            rows = sorted(rows, key=lambda r: r["l0"]["mean"])
-            rows = [r for r in rows if r["l0"]["mean"] >= 1]
-            if main or mode == "topk":
-                ax.plot([r["l0"]["mean"] for r in rows], [r["nmse_product"]["mean"] for r in rows], ls=ls, color=BLUE,
-                        alpha=1.0 if main else 0.35, lw=2 if main else 1.2,
-                        label=(f"Bilinear α=0.3, {'per-token top-k' if mode == 'topk' else 'threshold in s.d.'}" if main else None))
+    for mode, ls in (("topk", "-"), ("tau", "--")):
+        prow = p2.posthoc_rows(post, mode=mode)
+        for alpha in sorted(post):
+            main = alpha == 0.3
+            if not (main or mode == "topk"):
+                continue
+            rs = sorted((r for r in prow if r["hoyer_weight"] == alpha and r["l0"]["mean"] >= 1), key=lambda r: r["l0"]["mean"])
+            x = [r["l0"]["mean"] for r in rs]
+            y = [r["nmse_product"]["mean"] for r in rs]
+            ax.plot(x, y, ls=ls, color=BLUE, alpha=1.0 if main else 0.35, lw=2 if main else 1.2,
+                    label=(f"Bilinear α=0.3, {'per-token top-k' if mode == 'topk' else 'threshold in s.d.'}" if main else None))
+            if main and mode == "topk":
+                e = [r["nmse_product"]["sd"] for r in rs]
+                ax.fill_between(x, [u - v for u, v in zip(y, e)], [u + v for u, v in zip(y, e)], color=BLUE, alpha=0.15, lw=0)
     for kind in ("topk", "topk-std"):
-        pts = sorted((r["metrics"]["l0"]["mean"], err(r["metrics"])) for r in recs
-                     if r["metrics"]["kind"] == kind and not (kind == "topk" and "adam" in r["config"].get("tags", [])))
-        if pts:
-            ax.plot([p[0] for p in pts], [p[1] for p in pts], "o-", color=COLOR[kind], label=LABEL[kind], ms=5)
+        rs = series[kind]
+        if rs:
+            ax.errorbar([r["k"] for r in rs], [r["nmse_product"]["mean"] for r in rs], yerr=[r["nmse_product"]["sd"] for r in rs],
+                        fmt="o-", color=COLOR[kind], label=LABEL[kind], ms=5, capsize=2, elinewidth=1)
     ax.set_xscale("log", base=2)
     ax.set_xlabel("L0: latents switched on per token")
     ax.set_ylabel("product-space NMSE (held-out tokens)")
@@ -221,6 +223,7 @@ def pareto_figures(runs: pathlib.Path, out: pathlib.Path):
     ax.legend(fontsize=8)
     fig.savefig(out / "error_vs_l0.png")
     plt.close(fig)
+    (out / "seeds_per_point.json").write_text(json.dumps(n_seeds))
 
 
 def ablation_figure(runs: pathlib.Path, out: pathlib.Path, theta: str = "0.7"):

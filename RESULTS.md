@@ -1,7 +1,11 @@
-# Results so far
+# Results
 
-Updated 2026-12-19. Phase 0 (reproduction) is complete. Phase 1 (seed study) is running.
-Nothing below bears on the two research questions yet.
+Updated 2026-12-19. All three phases are complete. Every number below comes from a JSON
+record under `runs/` that carries the commit hash, configuration and seed; the short
+version with figures is in `WRITEUP.md`.
+
+Contents: Phase 0 (reproduction), Phase 1 (seed reproducibility), Phase 2 (sparsity-matched
+comparison), predictions scored, checks on the method.
 
 ## Phase 0: reproduction of the paper's numbers
 
@@ -92,6 +96,206 @@ Other observations from these runs:
   `-Base` activations (laptop measurement).
 - The random-weights model's activations at this hook all have norm exactly 32 (the hook
   sits after a normalisation layer), against 42.3 +- 1.0 for the trained model.
+
+## Phase 1: are the latents reproducible across seeds?
+
+Setup: five seeds (0 to 4) of the composite bilinear autoencoder (16,384 hidden units,
+8,192 latents, Hoyer weight 0.3, 0.1% of the mixing matrix kept) and five of the TopK SAE
+(k = 32, 8,192 latents), each trained with the authors' trainer at its defaults on the
+same cache (1,024 steps of 8,192 tokens). The seed changes the initialisation only; the
+data order is fixed by the cache. Held-out product-space NMSE: 0.4029 ± 0.0007 (bilinear),
+0.3168 ± 0.0005 (TopK). Records: `runs/seed_study/`.
+
+Definitions follow Gerasimov et al. A latent of one seed "reappears" in another seed if its
+largest cosine with any latent there is at least θ. With four other seeds, a latent is
+**stable** if it reappears in all four and **unstable** if in none. Bilinear latents are
+compared as symmetric forms with |cosine| (a form's sign is arbitrary); SAE latents as
+decoder directions. ± is the standard deviation over the five anchor seeds, which share
+runs and so are not independent.
+
+### 1. Stable and unstable fractions
+
+| θ | Bilinear stable | Bilinear unstable | TopK stable | TopK unstable |
+| --- | --- | --- | --- | --- |
+| 0.3 | 0.809 ± 0.002 | 0.045 ± 0.003 | 0.808 ± 0.002 | 0.172 ± 0.002 |
+| 0.4 | 0.661 ± 0.003 | 0.134 ± 0.003 | 0.733 ± 0.005 | 0.192 ± 0.003 |
+| 0.49 | 0.555 ± 0.007 | 0.213 ± 0.005 | 0.618 ± 0.005 | 0.233 ± 0.004 |
+| 0.6 | 0.438 ± 0.007 | 0.309 ± 0.005 | 0.465 ± 0.003 | 0.309 ± 0.003 |
+| 0.7 | 0.310 ± 0.001 | 0.399 ± 0.007 | 0.339 ± 0.003 | 0.395 ± 0.001 |
+| 0.8 | 0.180 ± 0.005 | 0.523 ± 0.005 | 0.234 ± 0.003 | 0.495 ± 0.003 |
+| 0.9 | 0.057 ± 0.006 | 0.717 ± 0.007 | 0.134 ± 0.002 | 0.640 ± 0.003 |
+
+Baselines for these numbers:
+
+| Baseline | Bilinear, stable at 0.7 | TopK, stable at 0.7 |
+| --- | --- | --- |
+| Untrained autoencoders (fresh initialisations, same architecture) | 0.000 at every θ ≥ 0.3; largest best-match cosine 0.009 | 0.000 at every θ ≥ 0.3; largest best-match cosine 0.186 |
+| Same seed trained twice | 1.000 (every latent matches at cosine 1.000) | 1.000 |
+| Autoencoders trained on a randomly initialised Qwen (2 seeds) | **0.977** | 0.005 |
+
+Which threshold to compare at is a judgement call. Two forms built from vectors that match
+at cosine 0.7 match at 0.49, so 0.49 for forms corresponds to 0.7 for directions if the
+forms are close to rank one. Read at equal thresholds, the two models are close (0.31 vs
+0.34 at 0.7). Read at the rank-one-equivalent pair, the bilinear model is higher (0.56 at
+0.49 vs 0.34 at 0.7). Both readings are qualified by sections 2 to 4.
+
+TopK among latents that fire at least once on the held-out set: 0.361 stable and 0.357
+unstable at 0.7 (15% of the unstable set never fires).
+
+### 2. A third of the bilinear latents are near-copies of another latent in the same run
+
+| | Bilinear (5 seeds) | TopK (5 seeds) | Authors' pretrained bilinear | Dense-C bilinear (1 seed) |
+| --- | --- | --- | --- | --- |
+| Latents with another latent of the same run at \|cosine\| ≥ 0.9 | 30.5% | 0.0% | 1.5% | 1.5% |
+| at ≥ 0.95 | 25.0% | 0.0% | 1.1% | 0.0% |
+| Distinct latents after merging at 0.9 | 75.8% | 100% | 99.2% | 98.9% |
+| Hidden units that no latent reads | 7,276 to 7,505 of 16,384 | n/a | 367 of 16,384 | 0 |
+
+- 98% of the near-copies read the same top hidden unit as their copy (22% for other
+  latents), and that unit supplies a median 83% of the summed contributions to the latent's form. Half of the copy pairs
+  have opposite sign. The copies are several latents reading one hidden unit.
+- The authors' released model, trained about 8x to 16x longer, has almost none. The
+  duplication is a property of the default-length runs, not of the architecture as such.
+- Stable bilinear latents are mostly these copies: the median stable latent has a
+  within-run nearest neighbour at cosine 0.95 (θ = 0.7), the median unstable one at 0.15.
+
+Counting each distinct latent once changes the bilinear numbers and not the TopK ones:
+
+| Counting rule | Bilinear stable, θ = 0.49 | θ = 0.7 | TopK stable, θ = 0.49 | θ = 0.7 |
+| --- | --- | --- | --- | --- |
+| Any match counts (Gerasimov et al.) | 0.555 | 0.310 | 0.618 | 0.339 |
+| Near-copies (≥ 0.9) merged first | 0.434 | 0.197 | 0.618 | 0.339 |
+| Near-copies (≥ 0.8) merged first | 0.389 | 0.166 | 0.618 | 0.339 |
+| Optimal one-to-one matching (Hungarian) | 0.341 | 0.166 | 0.466 | 0.294 |
+| Mutual best match only | 0.177 | 0.102 | 0.389 | 0.309 |
+
+### 3. The random-weights control: a collapsed dictionary scores as fully stable
+
+Bilinear autoencoders trained on activations of a randomly initialised Qwen reconstruct
+nothing (product NMSE 0.9997 and 1.0003), yet 98% of their latents are "stable" at 0.7, and
+95% under one-to-one matching. The cause is collapse: 99.4% of latents have a near-copy,
+and the 8,192 latents fall into 50 and 76 groups (one group holds 5,393 and 7,698 latents).
+The few collapsed forms are the same in both seeds. They are not the identity form
+(|cosine| with it 0.03); what they are was not investigated. TopK SAEs on the same
+activations show no stability (0.005) and no duplicates.
+
+So a high stable fraction does not by itself show that learned features reproduce. It has
+to be read with the duplicate count and the reconstruction error. For the trained-model
+bilinear runs neither alarm is at the collapsed level (76% distinct, NMSE 0.40), but the
+duplicate share is far from zero.
+
+The paper's global similarity Sim_F (Eq. 5) fails the same control:
+
+| Sim_F between | Bilinear | TopK |
+| --- | --- | --- |
+| Different seeds | 0.833 (range 0.830 to 0.836) | 0.984 |
+| Untrained autoencoders | 0.010 to 0.015 | 1.000 |
+| Trained on random-weights Qwen | 0.806 | 0.926 |
+
+For SAEs Sim_F is saturated before training (8,192 directions span the 1,024-dimensional
+space). For bilinear models it separates trained from untrained, but not a trained model
+from a random-weights model whose autoencoders learned nothing.
+
+### 4. The stable bilinear latents carry little of the reconstruction; in TopK they carry most
+
+Seeds 0 and 1, first 65,536 held-out tokens, θ = 0.7. One set of latents is kept and all
+others are set to zero. "Random" is three random sets of the same size. Product-space NMSE,
+1 = nothing reconstructed. Values are seed 0 / seed 1.
+
+| | Bilinear (all latents: 0.407 / 0.408) | random | TopK (all latents: 0.319 / 0.320) | random |
+| --- | --- | --- | --- | --- |
+| Stable set only (31% of bilinear latents, 34% of TopK latents) | 0.936 / 0.936 | 0.789 / 0.791 | 0.593 / 0.580 | 0.861 / 0.868 |
+| Unstable set only (40% of latents in both) | 0.531 / 0.557 | 0.727 / 0.714 | 0.971 / 0.971 | 0.872 / 0.789 |
+| Stable set removed | 0.450 / 0.451 | 0.550 / 0.552 | 0.879 / 0.882 | 0.607 / 0.592 |
+| Unstable set removed | 0.829 / 0.806 | 0.604 / 0.619 | 0.415 / 0.409 | 0.594 / 0.688 |
+
+The pattern is opposite in the two models. In the TopK SAE the latents that reproduce are
+the ones doing the reconstruction, and the unstable 40% contribute almost nothing. In the
+bilinear autoencoder the stable 31% contribute almost nothing and the unstable 40% carry
+most of what the model reconstructs. The same holds at θ = 0.49 (bilinear: stable set, 55%
+of latents, 0.838 / 0.815 against 0.639 / 0.638 for random sets; unstable set, 21%,
+0.670 / 0.678 against 0.843 / 0.851). The random-set baselines for TopK vary by up to 0.1
+between draws.
+
+What distinguishes the two groups (medians per group, θ = 0.7, mean over five seeds):
+
+| Bilinear | Stable | Unstable | Spearman with mean best-match cosine |
+| --- | --- | --- | --- |
+| Hidden units read | 5.8 | 20.2 | −0.65 |
+| Effective rank of the form | 1.8 | 3.2 | −0.64 |
+| Hoyer density over tokens | 0.17 | 0.43 | −0.74 |
+| Standard deviation of the activation | 5.9 | 16.0 | −0.62 |
+| Norm of the form | 0.35 | 0.85 | −0.36 |
+
+| TopK | Stable | Unstable | Spearman |
+| --- | --- | --- | --- |
+| Decoder norm | 1.06 | 0.77 | +0.79 |
+| Firing rate | 0.19% | 0.20% | +0.26 |
+
+Stable bilinear latents are small, sparse, close to rank two and read a handful of hidden
+units. Unstable ones are large, dense and mix many hidden units. Unstable TopK latents are
+the weakly trained ones (small decoder norm; at θ = 0.49, median norm 0.36 and 25% never
+fire).
+
+### 5. The unstable bilinear latents share a subspace across seeds, partly
+
+Cross-seed explained variance: how much of one seed's set is captured by the top-r
+directions of another seed's set, with size-matched sets.
+
+| Bilinear, θ = 0.49, sets of 1,683 | r = 128 | r = 512 | r = 1,024 |
+| --- | --- | --- | --- |
+| Unstable set, same seed (ceiling) | 0.165 | 0.485 | 0.824 |
+| Unstable set, another seed's unstable set | 0.087 | 0.310 | 0.513 |
+| Control: random latents of the other seed | 0.016 | 0.113 | 0.191 |
+| Control: the other seed's stable set | 0.008 | 0.025 | 0.052 |
+| Chance (random subspace of the 524,800-dimensional space) | 0.0002 | 0.001 | 0.002 |
+
+| TopK, θ = 0.7, sets of 2,756 | r = 128 | r = 512 |
+| --- | --- | --- |
+| Unstable set, same seed (ceiling) | 0.347 | 0.795 |
+| Unstable set, another seed's unstable set | 0.271 | 0.633 |
+| Control: random latents of the other seed | 0.255 | 0.632 |
+| Chance (random subspace of the 1,024-dimensional space) | 0.125 | 0.500 |
+
+The bilinear unstable set of one seed captures about three times more of another seed's
+unstable set than random latents do, and about 60% of the same-seed ceiling. Individual
+unstable latents do not reproduce, but part of the subspace they span does. This is the
+bilinear counterpart of Gerasimov et al.'s finding for SAEs. For the TopK SAE here the
+test has little power: the space has 1,024 dimensions and any 2,756 latents nearly span it.
+
+### 6. Examples
+
+Ten stable and ten unstable latents of seed 0 were drawn at random for each model and their
+top-activating held-out tokens listed (`runs/examples/`). Read by one person who could see
+the labels, so this is an impression and not a measurement.
+
+- Bilinear, stable: all ten have a recognisable pattern at one end at least (for example
+  " of" after a quantifier, a sentence-final full stop, "published in"). The two ends of a
+  latent are usually unrelated patterns.
+- Bilinear, unstable: about half have a recognisable pattern; the dense ones (Hoyer density
+  above 0.5, 30 to 70 hidden units) show mixed tokens at both ends.
+- TopK, stable: single-token or token-in-context features. TopK, unstable: four of ten
+  never or almost never fire; the rest are weak or partial matches (best cosine 0.45 to 0.68)
+  with recognisable patterns.
+
+<!--PHASE2-->
+
+## Predictions scored
+
+Written before any training run (`PREDICTIONS.md`).
+
+| # | Prediction | Outcome |
+| --- | --- | --- |
+| 1 | TopK stable fraction at 0.7 between 0.25 and 0.5 | Right: 0.339 |
+| 2 | Bilinear stable fraction 0.1 to 0.3 at 0.49, below 0.1 at 0.7 | Wrong: 0.555 and 0.310 (0.434 and 0.197 with near-copies merged) |
+| 3 | Bilinear less stable than TopK at the rank-one-equivalent thresholds | Wrong: 0.555 at 0.49 against 0.339 at 0.7 |
+| 4 | Sim_F above 0.8 between seeds; unstable set's cross-seed explained variance well above the random-latent control | Right on both (0.833; 0.310 against 0.113 at rank 512), but Sim_F turned out not to be informative |
+| 5 | Bilinear worse than TopK at matched L0 by a wide margin; Hoyer ranges do not overlap | Right on both (Phase 2) |
+| 6 | Standard TopK within 10% of the paper's TopK in vector NMSE | See Phase 2 |
+| 7 | Two runs with the same seed not bit-identical, but over 90% of latents match | Every latent matches at cosine 1.000; bit identity was not checked |
+
+The two wrong predictions share a cause that was not anticipated: many bilinear latents are
+simple copies of single hidden units, and those reproduce well.
 
 ## Checks on the method (no real data involved)
 
