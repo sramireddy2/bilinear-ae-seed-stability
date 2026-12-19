@@ -1,0 +1,91 @@
+{
+  "autoencoder": "/home/ubuntu/bae/third_party/manifolds/_weights/qwen3.5-0.8b/atomic-l18-x8-h3e-1-steps2048-seed0",
+  "config": {
+    "layer": 18,
+    "kind": "atomic",
+    "d_model": 1024,
+    "d_latent": 8192,
+    "d_hidden": null,
+    "hoyer": 0.3,
+    "hook": "mlp",
+    "tags": [
+      "steps2048",
+      "seed0"
+    ],
+    "tiles": 4,
+    "k": null,
+    "penalty": 0.1
+  },
+  "eval_set": "/home/ubuntu/bae/data/cache-head",
+  "eval_manifest": {
+    "model_name": "Qwen/Qwen3.5-0.8B",
+    "layer": 18,
+    "hook": "mlp",
+    "dataset_name": "HuggingFaceFW/fineweb-edu",
+    "dataset_subset": "sample-10BT",
+    "sequence_length": 256,
+    "seed": 0,
+    "shard_size": 262144,
+    "total_steps": 1280,
+    "total_tokens": 65536,
+    "source_cache": "/home/ubuntu/bae/third_party/manifolds/_activations/qwen3.5-0.8b-l18-mlp",
+    "part": "head",
+    "note": "training-cache tokens, not held out"
+  },
+  "tokens_used": 65536,
+  "device": "cuda",
+  "commit": "7393282af67ae9d4e6619808a4a3f9135551f5db",
+  "authors_commit": "9521b897496b0287af0203415dbc127b4b74ca66",
+  "torch": "2.16.0+cu132",
+  "seconds": 1.4,
+  "metrics": {
+    "kind": "atomic",
+    "tokens": 65536,
+    "k": 8192,
+    "nmse_product_as_trained": {
+      "mean": 0.42920604404685037,
+      "sem": 0.0004779880000215866,
+      "n": 65536
+    },
+    "nmse_product_symmetrised_decoder": {
+      "mean": 0.42178737481174267,
+      "sem": 0.0004768257593794102,
+      "n": 65536
+    },
+    "antisymmetric_share_of_error": 0.017284633591771126,
+    "hoyer_latent_batch": {
+      "alive_only": 0.32183910397442494,
+      "dead_as_zero": 0.321839103974425
+    },
+    "hoyer_latent_all": {
+      "alive_only": 0.31917109968646107,
+      "dead_as_zero": 0.31917109968646107
+    },
+    "hoyer_token": {
+      "mean": 0.3344808007084782,
+      "sem": 0.00015390753831081368,
+      "n": 65536
+    },
+    "hoyer_token_contribution_scaled": {
+      "mean": 0.3330115270354682,
+      "sem": 0.00015373964011026266,
+      "n": 65536
+    },
+    "dead_forms": 0,
+    "latent_hoyer_quantiles": {
+      "0.05": 0.16330292530305757,
+      "0.25": 0.2256339092950214,
+      "0.5": 0.2786823015558374,
+      "0.75": 0.36484084163684777,
+      "0.9": 0.5904154085544283,
+      "0.95": 0.621957876356195
+    },
+    "C_nonzero_fraction": 1.0,
+    "crosscheck": {
+      "tokens": 64,
+      "authors_reconstruction": 0.41770073771476746,
+      "ours": 0.41769957542419434,
+      "abs_diff": 1.1622905731201172e-06
+    }
+  }
+}

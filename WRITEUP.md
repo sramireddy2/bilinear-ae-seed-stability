@@ -8,7 +8,8 @@ manifolds" (arXiv 2605.08891). Draft, 2026-12-19. Full tables: [RESULTS.md](RESU
 At the released default training length, a bilinear autoencoder's latents reappear across
 random seeds about as often as a TopK SAE's: 31% against 34% of latents are found in all
 four other seeds at cosine 0.7, with 0% for untrained autoencoders. At the paper's length,
-twice as long, the SAE pulls ahead: 58% against 40%. At both lengths the two models
+twice as long, the SAE pulls ahead: 58% against 40% (three seeds, found in both others; the
+same count at the default length gives 40% against 37%). At both lengths the two models
 reproduce different things. In the SAE the latents that reproduce are the ones doing the
 reconstruction. In the bilinear autoencoder they are small, sparse latents, many of them
 near-copies that read a single hidden unit: kept alone they reconstruct almost nothing
@@ -18,7 +19,8 @@ share part of their subspace across seeds. At matched sparsity the bilinear mode
 behind: with 32 latents switched on per token its error is 0.79 against 0.32 for the SAE.
 Two side results matter for reading the paper: its global similarity measure does not
 separate a trained model from autoencoders that learned nothing, and its Fig. 4 numbers
-reproduce only with the bilinear models trained twice as long as the TopK baseline.
+reproduce here with the composite model trained for 2,048 steps and the TopK baseline for
+1,024; at equal length the SAE's lead is larger than the figure shows.
 
 ## Setup
 
@@ -186,10 +188,22 @@ Product-space error on training tokens, as in the paper's Fig. 4.
 | Authors' released composite (their weights) | 0.352 | 0.357 | |
 | TopK k = 32 | 0.3194 | 0.3188 | 0.2937 ± 0.0004 |
 | Composite | 0.3809 | 0.4067 ± 0.0007 | 0.3815 ± 0.0008 |
-| Dense-C ("quadratic") | 0.3301 | 0.3450 | Q2048 |
-| Atomic | 0.3965 | 0.4320 | A2048 |
+| Dense-C ("quadratic"), one seed | 0.3301 | 0.3450 | 0.3368 |
+| Atomic, 8,192 latents, one seed | 0.3965 | 0.4320 | 0.4292 |
 
-REPRO_TEXT
+The released model and the TopK baseline reproduce to three decimals at the released
+default length. The retrained composite model does not (0.407 against 0.381), and the cause
+is training length: at the 2,048 steps the paper's appendix lists, three seeds give 0.3815
+against the paper's 0.3809. The dense-C model comes within 2% (0.337 against 0.330). The
+atomic model does not move with training length (0.429 against 0.397); the paper's bar lies
+between my 8,192-latent and 16,384-latent atomic runs (0.432 and 0.372 at the default
+length), so it may be a model of a different size.
+
+One thing the authors may want to check: the paper's TopK number matches my run at 1,024
+steps, and its composite number matches my runs at 2,048 steps. With both at 2,048 steps
+the TopK SAE scores 0.294, not 0.319, so the gap between the SAE and the best bilinear
+model in Fig. 4 would be 0.294 against 0.337 rather than 0.319 against 0.330. I cannot tell
+from the outside which lengths were used for the figure.
 
 ## Limitations
 
@@ -233,6 +247,6 @@ the default training length.
 
 ## Code
 
-Repository: REPO_LINK. Every number is in a JSON record under `runs/` with the commit hash,
+Repository: not yet published (link to be added). Every number is in a JSON record under `runs/` with the commit hash,
 configuration and seed. `python -m pytest tests -q` runs the unit tests of every metric
 against explicit computation on small sizes.

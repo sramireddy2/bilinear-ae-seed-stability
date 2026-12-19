@@ -45,7 +45,7 @@ What reproduces:
 - No train/held-out gap: every model scores slightly better on held-out tokens than on the
   cache head, so the paper's use of training tokens does not flatter its numbers.
 
-What does not reproduce:
+What does not reproduce at the released default length:
 
 - The three retrained bilinear models are 4.5% (quadratic), 6.8% (composite) and 9.0%
   (atomic) above the Fig. 4 bars. This is not seed noise: five composite seeds give
@@ -59,31 +59,46 @@ What does not reproduce:
   authors' figure script does (first cache batches, bfloat16, after `canonicalize()`)
   changes the composite number from 0.4077 to 0.4072 and the others by less than 0.001
   (`runs/phase0/authors_protocol.json`). The gap is in the trained weights.
-- Most likely cause, supported but not confirmed: the paper's runs saw more training tokens
-  than the released defaults give. Appendix B lists 2^11 steps; the README and config
-  train 2^10, and the batch size was halved in the repository on 2026-04-29. A
-  training-length sweep of the composite model (`runs/phase0b/`, one seed each, training
-  tokens / held-out):
+- **Cause for the composite model, confirmed: training length.** Appendix B lists 2^11
+  steps; the README and config train 2^10, and the batch size was halved in the repository
+  on 2026-04-29. A training-length sweep of the composite model (`runs/phase0b/`, one seed
+  each up to 1,216 steps; `runs/long/`, three seeds at 2,048 steps on a larger cache;
+  training tokens / held-out):
 
-  | steps | 512 | 768 | 1,024 (default) | 1,216 | paper Fig. 4 |
-  | --- | --- | --- | --- | --- | --- |
-  | product-space NMSE | 0.4621 / 0.4582 | 0.4215 / 0.4176 | 0.4069 / 0.4031 | 0.3981 / 0.3944 | 0.3809 |
+  | steps | 512 | 768 | 1,024 (default) | 1,216 | 2,048 | paper Fig. 4 |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | product-space NMSE | 0.4621 / 0.4582 | 0.4215 / 0.4176 | 0.4069 / 0.4031 | 0.3981 / 0.3944 | 0.3815 ± 0.0008 / 0.3779 ± 0.0008 | 0.3809 |
 
-  The error is still falling by about 0.035 per doubling at the default length, so twice
-  the tokens would give roughly 0.37, and the paper's 0.381 sits between the 1,024-step
-  and the extrapolated 2,048-step values. A 2,048-step run was not done: it needs a
-  training cache of 16.8M tokens and ours has 10.0M (1,216 steps is the most it supports).
-- The atomic bar may also be a different model size: the released figure script loads the
-  atomic model with 16,384 latents, the README command trains 8,192. At 16,384 latents and
-  1,024 steps we get 0.3718 (training tokens), at 8,192 latents 0.4320; the paper's 0.3965
-  lies between.
+- The other models at 2,048 steps (training tokens; one seed for the bilinear variants,
+  three for TopK):
+
+  | Model | Paper | 1,024 steps | 2,048 steps |
+  | --- | --- | --- | --- |
+  | Composite | 0.3809 | 0.4067 ± 0.0007 (5 seeds) | 0.3815 ± 0.0008 (3 seeds) |
+  | Quadratic (dense C) | 0.3301 | 0.3450 | 0.3368 |
+  | Atomic, 8,192 latents | 0.3965 | 0.4320 | 0.4292 |
+  | TopK k = 32, product space | 0.3194 | 0.3188 | 0.2937 ± 0.0004 |
+  | TopK k = 32, vector space | 0.1748 | 0.1753 | 0.1598 ± 0.0002 |
+
+  The quadratic model comes within 2% of its bar. The atomic model does not move with
+  training length, so its gap has another cause, possibly size: the released figure script
+  loads the atomic model with 16,384 latents, the README command trains 8,192. At 16,384
+  latents and 1,024 steps we get 0.3718, at 8,192 latents 0.4320; the paper's 0.3965 lies
+  between.
+- **The paper's TopK number matches 1,024 steps and its composite number matches 2,048
+  steps.** At 2,048 steps the TopK SAE scores 0.2937 in product space, not 0.3194. If the
+  figure's bilinear models were trained twice as long as its TopK baseline, the SAE's lead
+  at equal training length is larger than the figure shows (0.294 against 0.337 for the
+  quadratic model, instead of 0.319 against 0.330). Which lengths were used for the figure
+  cannot be told from the outside; this is a question for the authors.
 - The released figure script cannot read the released cache format (it requests batches of
   8,192 sequences, which yields nothing), so the code that made Fig. 4 is not the code at
   the pinned commit.
 
-Decision: the gate is treated as passed. The data, hook, model and error computation are
-verified by the pretrained and TopK rows, which is what the seed study depends on. The
-bilinear retraining gap is carried as an open item and reported in the write-up.
+Decision at the time: the gate was treated as passed. The data, hook, model and error
+computation are verified by the pretrained and TopK rows, which is what the seed study
+depends on. The composite gap was carried as an open item and closed at the end of the
+project by the 2,048-step runs above.
 
 Other observations from these runs:
 
@@ -456,7 +471,7 @@ simple copies of single hidden units, and those reproduce well.
 
 ## Checks on the method (no real data involved)
 
-49 unit and fabricated-data tests pass (`python -m pytest tests -q`), including:
+60 unit and fabricated-data tests pass (`python -m pytest tests -q`), including:
 
 - the Gram shortcut against explicit d×d forms, dense and sparse C, to 1e-9;
 - agreement with the authors' tensor-network similarity code;
