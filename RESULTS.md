@@ -282,7 +282,95 @@ the labels, so this is an impression and not a measurement.
   never or almost never fire; the rest are weak or partial matches (best cosine 0.45 to 0.68)
   with recognisable patterns.
 
-<!--PHASE2-->
+## Phase 2: comparison at matched sparsity
+
+All models have 8,192 latents and are trained on the same cache at the default length.
+Scores are on the 250,367 held-out tokens, mean ± standard deviation over seeds (three
+seeds per setting, five for the two main settings). Records: `runs/phase2`, `runs/phase2b`,
+summary in `runs/phase2_summary.json`.
+
+### 1. Reconstruction error and Hoyer density, measured the same way on every model
+
+Hoyer density runs from 0 (one-hot) to 1 (uniform). "Per latent" is over tokens within a
+batch of 8,192, averaged over latents that are active in the batch.
+
+| Model | Setting | Seeds | Product NMSE | Vector NMSE | Hoyer per latent | Latents that never fire |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bilinear (composite) | Hoyer weight 0.1 | 3 | 0.4104 ± 0.0009 | n/a | 0.428 | 0 |
+| | 0.2 | 3 | 0.4057 ± 0.0001 | n/a | 0.359 | 0 |
+| | 0.3 (paper's value) | 5 | 0.4029 ± 0.0007 | n/a | 0.318 | 0 |
+| | 0.5 | 3 | 0.4021 ± 0.0015 | n/a | 0.272 | 0 |
+| | 0.8 | 3 | 0.4134 ± 0.0016 | n/a | 0.233 | 0 |
+| TopK, authors' (Muon) | k = 16 | 3 | 0.3985 ± 0.0003 | 0.2259 | 0.034 | 2,831 |
+| | k = 32 | 5 | 0.3168 ± 0.0005 | 0.1740 | 0.040 | 502 |
+| | k = 64 | 3 | 0.2408 ± 0.0010 | 0.1288 | 0.054 | 13 |
+| | k = 128 | 3 | 0.1890 ± 0.0007 | 0.0994 | 0.076 | 29 |
+| TopK, standard (Adam) | k = 16 | 3 | 0.3538 ± 0.0004 | 0.1980 | 0.032 | 2,492 |
+| | k = 32 | 3 | 0.2848 ± 0.0001 | 0.1554 | 0.039 | 461 |
+| | k = 64 | 3 | 0.2319 ± 0.0003 | 0.1242 | 0.051 | 2 |
+| | k = 128 | 3 | 0.1921 ± 0.0001 | 0.1016 | 0.076 | 0 |
+
+- **The Hoyer ranges do not overlap.** The bilinear models sit between 0.23 and 0.43, the
+  TopK SAEs between 0.03 and 0.08. No Hoyer weight tried brings the bilinear model near the
+  SAEs' density, so there is no point on the Hoyer axis where the two can be compared at
+  equal sparsity. The paper's statement that the bilinear model is "less sparse" is right,
+  by a factor of about four to ten on this measure.
+- **The Hoyer weight barely moves the bilinear error.** Across an eightfold range of the
+  weight the error stays between 0.402 and 0.413 while the density falls from 0.43 to 0.23.
+- **On raw error the bilinear model with all latents active is level with a TopK SAE with
+  16 active latents** (0.403 against 0.399, or 0.354 for the standard SAE), at this training
+  length. The authors' longer-trained bilinear model scores 0.354 on the same tokens.
+
+### 2. Is the paper's TopK baseline a fair one?
+
+The paper's TopK SAE has no encoder bias, no decoder normalisation, and is trained with
+Muon. The check: a standard TopK SAE (bias, unit-norm decoder, ReLU before top-k) trained
+with Adam, and the authors' architecture trained with Adam. Learning rate chosen on a
+validation split of the training cache, for k = 32, from {1e-4, 3e-4, 1e-3, 3e-3}; 1e-3 won
+for both and was then used for every k.
+
+| k = 32 | Seeds | Vector NMSE | Product NMSE |
+| --- | --- | --- | --- |
+| Authors' architecture, Muon (the paper's baseline) | 5 | 0.1740 ± 0.0003 | 0.3168 ± 0.0005 |
+| Authors' architecture, Adam | 3 | 0.1617 ± 0.0006 | 0.2956 ± 0.0011 |
+| Standard architecture, Adam | 3 | 0.1554 ± 0.0001 | 0.2848 ± 0.0001 |
+
+The standard SAE is 10.7% better than the paper's baseline in vector NMSE at k = 32 and
+12% better at k = 16, 4% better at k = 64, and 2% worse at k = 128. About two thirds of the gap at k = 32 comes from the optimiser. So the paper's
+baseline is somewhat weak at small k, which means the paper's comparison, if anything,
+flatters the bilinear model there. Single-seed learning-rate sweep (product NMSE at
+1e-4 / 3e-4 / 1e-3 / 3e-3): standard 0.426 / 0.326 / 0.285 / 0.291; authors' architecture
+with Adam 0.446 / 0.357 / 0.296 / 0.304.
+
+Dead latents: at k = 16 about a third of the latents of either SAE never fire on the
+held-out set; at k = 32, 6%; at k ≥ 64 almost none. The bilinear model has none by
+construction. DENSE_LINE
+
+### 3. Error at matched L0: switching bilinear latents off after training
+
+A bilinear latent is never exactly zero, so an L0 has to be imposed. For each token only
+the k latents that deviate most from their learned offset are kept (in units of each
+latent's standard deviation) and the rest are set to the offset. 65,536 held-out tokens,
+three seeds per Hoyer weight (`runs/phase2/posthoc`, `runs/phase2b/posthoc`).
+
+| Latents kept per token | 32 | 64 | 128 | 512 | 2,048 | all 8,192 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bilinear, Hoyer weight 0.1 | 0.821 ± 0.002 | 0.748 | 0.661 | 0.509 | 0.423 | 0.414 |
+| Bilinear, 0.3 | 0.786 ± 0.001 | 0.701 | 0.609 | 0.470 | 0.411 | 0.407 |
+| Bilinear, 0.8 | 0.747 ± 0.004 | 0.655 | 0.567 | 0.454 | 0.418 | 0.417 |
+| TopK, authors' (trained at that k) | 0.317 | 0.241 | 0.189 | | | |
+| TopK, standard (trained at that k) | 0.285 | 0.232 | 0.192 | | | |
+
+With 32 latents per token the bilinear model leaves 75% to 82% of the product-space
+variance unexplained, against 28% to 32% for a TopK SAE. It needs about 2,000 active
+latents per token to get within 0.01 of its full reconstruction. A global threshold in
+standard deviations instead of a per-token top-k gives the same curve within 0.011. A higher
+Hoyer weight helps at small k (0.747 against 0.821) but nowhere near closes the gap.
+
+This comparison is hard on the bilinear model: the SAE was trained for its k and the
+bilinear model was not trained to be truncated. It shows that the bilinear code as trained
+is not sparse in the L0 sense, and it bounds from above what truncation alone can do. It
+does not show what a bilinear model trained with a hard sparsity constraint would reach.
 
 ## Predictions scored
 
@@ -295,7 +383,7 @@ Written before any training run (`PREDICTIONS.md`).
 | 3 | Bilinear less stable than TopK at the rank-one-equivalent thresholds | Wrong: 0.555 at 0.49 against 0.339 at 0.7 |
 | 4 | Sim_F above 0.8 between seeds; unstable set's cross-seed explained variance well above the random-latent control | Right on both (0.833; 0.310 against 0.113 at rank 512), but Sim_F turned out not to be informative |
 | 5 | Bilinear worse than TopK at matched L0 by a wide margin; Hoyer ranges do not overlap | Right on both (Phase 2) |
-| 6 | Standard TopK within 10% of the paper's TopK in vector NMSE | See Phase 2 |
+| 6 | Standard TopK within 10% of the paper's TopK in vector NMSE | Narrowly wrong at k = 32: the standard SAE is 10.7% better (0.1554 against 0.1740); within 10% at k = 64 and 128 |
 | 7 | Two runs with the same seed not bit-identical, but over 90% of latents match | Every latent matches at cosine 1.000; bit identity was not checked |
 
 The two wrong predictions share a cause that was not anticipated: many bilinear latents are

@@ -15,10 +15,9 @@ def ms(v):
 def main():
     root = pathlib.Path(sys.argv[1])
     out = {}
-    for kind in ("composite", "topk"):
+    studies = sorted({p.name.split("_ablate_seed")[0] for p in root.glob("*_ablate_seed*.json")})
+    for kind in studies:                      # one table per study name (composite, topk, composite_long, ...)
         recs = [json.loads(p.read_text()) for p in sorted(root.glob(f"{kind}_ablate_seed*.json"))]
-        if not recs:
-            continue
         k = recs[0]["full"]["latents"]
         out[kind] = {"seeds": len(recs), "full": ms([r["full"]["nmse_product"] for r in recs]), "rows": {}}
         for key in recs[0]["table"]:

@@ -14,7 +14,7 @@ mostly small near-copies of single hidden units: kept alone they reconstruct alm
 (error 0.94 against 0.41 for the full model), while the 40% of latents that reproduce in no
 other seed carry most of the reconstruction. Those unstable latents do share part of their
 subspace across seeds. At matched sparsity the bilinear model is far behind: with 32
-latents switched on per token its error is PH2_BIL32 against PH2_TOPK32 for the TopK SAE.
+latents switched on per token its error is 0.79 against 0.32 for the TopK SAE.
 The main caveat is training length: the authors' longer-trained released model has almost
 none of the near-copies, so the seed result should be re-measured at full length before it
 is taken as a property of the method.
@@ -124,7 +124,30 @@ autoencoders. For SAEs it is 1.00 before any training.
 *Bilinear latents are switched off after training, keeping the k per token that deviate
 most from their resting value. SAE points are separately trained models.*
 
-PH2_SECTION
+| Latents on per token | 32 | 64 | 128 | 2,048 | all 8,192 |
+| --- | --- | --- | --- | --- | --- |
+| Bilinear, Hoyer weight 0.3 | 0.786 | 0.701 | 0.609 | 0.411 | 0.407 |
+| Bilinear, Hoyer weight 0.8 | 0.747 | 0.655 | 0.567 | 0.418 | 0.417 |
+| TopK SAE, the paper's | 0.317 | 0.241 | 0.189 | | |
+| TopK SAE, standard | 0.285 | 0.232 | 0.192 | | |
+
+Three seeds per point; standard deviations are at most 0.006 and smaller than the markers.
+
+- **At 32 active latents per token the bilinear model's error is 0.79 against 0.32.** It
+  needs about 2,000 active latents to come within 0.01 of its own full reconstruction.
+- **Hoyer density cannot match the two either.** Measured identically on both, the bilinear
+  models sit at 0.23 to 0.43 over an eightfold range of the Hoyer weight, the SAEs at 0.03
+  to 0.08. The ranges do not overlap, and the Hoyer weight barely changes the bilinear error
+  (0.402 to 0.413).
+- **With every latent active, the bilinear model is level with a TopK SAE at k = 16** (0.403
+  against 0.399) at this training length.
+- **The paper's TopK baseline is not too strong.** A standard TopK SAE (encoder bias,
+  unit-norm decoder, Adam, learning rate chosen on a validation split) is 11% better than
+  the paper's at k = 32 and level with it at k = 128.
+
+The truncation is hard on the bilinear model, which was not trained to be truncated. The
+result says the code as trained is not sparse in the L0 sense. It does not say what a
+bilinear model trained with a hard sparsity constraint would reach.
 
 ## Reproduction of the paper's numbers
 
@@ -171,12 +194,18 @@ training cache I extracted is too small for it.
 
 ## Predictions, scored
 
-Seven predictions were recorded before training. Four were right (TopK stable fraction;
-shared unstable subspace; bilinear far worse at matched L0; Hoyer ranges do not overlap).
-Two were wrong, both in the same direction: I expected the bilinear latents to be clearly
-less stable than TopK's (0.1 to 0.3 at 0.49, under 0.1 at 0.7) and they were 0.56 and 0.31.
-I had not anticipated that many bilinear latents are copies of single hidden units, which
-reproduce well. PH2_PRED6
+Seven predictions were recorded before training ([PREDICTIONS.md](PREDICTIONS.md)).
+
+- Right, four: the TopK stable fraction (predicted 0.25 to 0.5, found 0.34); a shared
+  subspace for the unstable set; bilinear far worse at matched L0, with Hoyer ranges that do
+  not overlap; two runs with the same seed match (every latent at cosine 1.000; whether
+  they are bit-identical was not checked).
+- Wrong, two, in the same direction: I expected the bilinear latents to be clearly less
+  stable than TopK's (0.1 to 0.3 at threshold 0.49, under 0.1 at 0.7). They were 0.56 and
+  0.31. I had not anticipated that many bilinear latents are copies of single hidden units,
+  which reproduce well.
+- Narrowly wrong, one: I expected a standard TopK SAE to land within 10% of the paper's
+  baseline. It is 11% better at k = 32.
 
 ## Code
 
