@@ -111,7 +111,8 @@ phase1)
   # random-model control
   if [ ! -f "$RCACHE/manifest.json" ]; then
     log "extract random-model cache"
-    $PY "$REPO/scripts/extract_train.py" --model "$MODEL" --out "$RCACHE" --steps 1280 > "$LOGS/extract-rand.log" 2>&1
+    # same token sequences as the trained model's cache (the dataset stream needs ~24 GB of host memory)
+    $PY "$REPO/scripts/extract_train.py" --model "$MODEL" --out "$RCACHE" --from-cache "$CACHE" > "$LOGS/extract-rand.log" 2>&1
   fi
   [ -f "$DATA/rand-cache-tail/manifest.json" ] || $PY "$REPO/scripts/cache_head.py" --cache "$RCACHE" --out "$DATA/rand-cache-tail" --tokens 65536 --part tail
   for s in 0 1; do
