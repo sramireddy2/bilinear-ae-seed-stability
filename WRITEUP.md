@@ -247,6 +247,6 @@ the default training length.
 
 ## Code
 
-Repository: not yet published (link to be added). Every number is in a JSON record under `runs/` with the commit hash,
+Repository: <https://github.com/sramireddy2/bilinear-ae-seed-stability>. Every number is in a JSON record under `runs/` with the commit hash,
 configuration and seed. `python -m pytest tests -q` runs the unit tests of every metric
 against explicit computation on small sizes.
