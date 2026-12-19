@@ -146,6 +146,10 @@ def main():
             tensors[f"p_hat@{theta}/run{a}"] = sset["p_hat"].float()
     for a in range(n):
         tensors[f"sq_norm/run{a}"] = grams[(a, a)].diag().float()
+        cw = study.cos_matrix(grams, a, a, absolute).clone()
+        cw.fill_diagonal_(-1.0)
+        tensors[f"within_nn/run{a}"] = cw.max(1).values.float().cpu()     # nearest neighbour in its own run
+        del cw
     if not kind.startswith("topk"):
         for a, m in enumerate(models):
             if hasattr(m, "down"):
