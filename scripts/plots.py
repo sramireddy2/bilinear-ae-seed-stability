@@ -88,7 +88,7 @@ def ev_figure(runs: pathlib.Path, out: pathlib.Path):
             for key, color, ls, label in series:
                 if key in ev:
                     ax.plot(r, ev[key]["mean"], color=color, ls=ls, label=label, lw=1.8)
-            ax.plot(r, [x / chance for x in r], color=GREY, ls=":", lw=1.2, label="chance: random subspace")
+            ax.plot(r, [min(1.0, x / chance) for x in r], color=GREY, ls=":", lw=1.2, label="chance: random subspace")
             ax.set_xscale("log", base=2)
             ax.set_xlabel("rank r of the other seed's subspace")
             ax.set_title(f"{LABEL[kind]}, threshold {theta} (sets of {ev['size']})")

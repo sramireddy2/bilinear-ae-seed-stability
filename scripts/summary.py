@@ -60,7 +60,7 @@ def main():
             for lab in ("cross/stable", "cross/unstable", "within/unstable", "random_latents->unstable", "stable->unstable"):
                 if lab in ev:
                     print(f"    {lab:<32}" + "".join(f"{ev[lab]['mean'][ranks.index(r)]:>8.3f}" for r in show))
-            print(f"    {'chance (random subspace)':<32}" + "".join(f"{r / chance:>8.4f}" for r in show))
+            print(f"    {'chance (random subspace)':<32}" + "".join(f"{min(1.0, r / chance):>8.4f}" for r in show))
 
 
 if __name__ == "__main__":
