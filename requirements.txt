@@ -13,6 +13,7 @@ safetensors
 datasets
 tqdm
 matplotlib
+markdown        # scripts/build_page.py only
 accelerate
 # pinned by the authors (pyproject.toml of tdooms/manifolds @ 9521b89)
 transformers @ git+https://github.com/huggingface/transformers.git@bbb51c83c151c3285d7f0e63ea6a68165c61cc58
