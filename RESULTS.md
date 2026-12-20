@@ -5,7 +5,7 @@ under `runs/` that carries the commit hash, configuration and seed; the short ve
 figures is in `WRITEUP.md`.
 
 Contents: Phase 0 (reproduction), Phase 1 (seed reproducibility at the default training
-length), the same at the paper's training length, Phase 2 (sparsity-matched comparison),
+length), the same at 2,048 steps, Phase 2 (sparsity-matched comparison),
 predictions scored, checks on the method.
 
 ## Phase 0: reproduction of the paper's numbers
@@ -59,9 +59,14 @@ What does not reproduce at the released default length:
   authors' figure script does (first cache batches, bfloat16, after `canonicalize()`)
   changes the composite number from 0.4077 to 0.4072 and the others by less than 0.001
   (`runs/phase0/authors_protocol.json`). The gap is in the trained weights.
-- **Cause for the composite model, confirmed: training length.** Appendix B lists 2^11
-  steps; the README and config train 2^10, and the batch size was halved in the repository
-  on 2026-04-29. A training-length sweep of the composite model (`runs/phase0b/`, one seed
+- **The composite number is matched at 2,048 steps; why is not known.** Appendix B's table
+  lists 2^11 steps but also about 8M tokens in total, which is 2^10 steps at its batch size;
+  the README gives `steps=1024` for all the paper's runs, and Appendix H says the 64M-token
+  viewer model was trained 8x longer than Fig. 4. So the paper's stated length is 1,024
+  steps, and longer training is one way to close the gap here, not a demonstrated cause.
+  Untested candidates: a decorrelation penalty that the README mentions and the released
+  code does not apply (see "A possibly missing loss term" below), and the batch size, which
+  was halved in the repository on 2026-04-29. A training-length sweep of the composite model (`runs/phase0b/`, one seed
   each up to 1,216 steps; `runs/long/`, three seeds at 2,048 steps on a larger cache;
   training tokens / held-out):
 
@@ -85,20 +90,31 @@ What does not reproduce at the released default length:
   loads the atomic model with 16,384 latents, the README command trains 8,192. At 16,384
   latents and 1,024 steps we get 0.3718, at 8,192 latents 0.4320; the paper's 0.3965 lies
   between.
-- **The paper's TopK number matches 1,024 steps and its composite number matches 2,048
-  steps.** At 2,048 steps the TopK SAE scores 0.2937 in product space, not 0.3194. If the
-  figure's bilinear models were trained twice as long as its TopK baseline, the SAE's lead
-  at equal training length is larger than the figure shows (0.294 against 0.337 for the
-  quadratic model, instead of 0.319 against 0.330). Which lengths were used for the figure
-  cannot be told from the outside; this is a question for the authors.
+- **My TopK run matches the paper at 1,024 steps; my composite runs match only at 2,048.**
+  At 2,048 steps the TopK SAE scores 0.2937 in product space. Nothing in the paper or the
+  README suggests the two models in Fig. 4 were trained for different lengths, so this is
+  a discrepancy in my reproduction of the composite model, cause unknown. A question for
+  the authors: which training length and which loss produced the composite bar.
+- **A possibly missing loss term.** The README's "Paper experiments" section says the runs
+  used "default `penalty=0.1` ... from the yaml" and describes the long run behind the
+  released model as "with the closed-form decorrelation penalty"
+  (`autoencoder.penalty=0.1`); the released model's config carries `penalty: 0.1`. At the
+  pinned commit `penalty` is a field of the config class (`src/autoencoders/base.py`,
+  line 58) that no training code reads: `loss_fn` returns reconstruction error plus the Hoyer term and never reads it,
+  `train.yaml` has no such key, and the paper does not mention it. Every bilinear model
+  retrained here was therefore trained without a decorrelation term. Whether the authors'
+  runs had one active is unconfirmed; a config field does not show it. If they did, it is
+  an alternative explanation for the near-copy latents (Phase 1 section 2) and possibly
+  for the composite gap at 1,024 steps, and the stability and ablation results for the
+  bilinear model could differ under a faithful retraining.
 - The released figure script cannot read the released cache format (it requests batches of
   8,192 sequences, which yields nothing), so the code that made Fig. 4 is not the code at
   the pinned commit.
 
 Decision at the time: the gate was treated as passed. The data, hook, model and error
 computation are verified by the pretrained and TopK rows, which is what the seed study
-depends on. The composite gap was carried as an open item and closed at the end of the
-project by the 2,048-step runs above.
+depends on. The composite gap was carried as an open item. The 2,048-step runs above match
+the paper's number but do not explain the gap, so it stays open.
 
 Other observations from these runs:
 
@@ -171,8 +187,12 @@ unstable at 0.7 (15% of the unstable set never fires).
   latents), and that unit supplies a median 83% of the summed contributions to the latent's form. Half of the copy pairs
   have opposite sign. The copies are several latents reading one hidden unit.
 - The copies recede with training, slowly: 22% of latents at 2,048 steps (next section),
-  and almost none in the authors' released model, trained on 8x to 16x more tokens than the
-  default. They are a property of short training, not of the architecture as such.
+  and almost none in the authors' released model. That model differs from these runs in
+  two ways that cannot be separated here: 8x to 16x more tokens than the default, and
+  possibly a decorrelation penalty that the released code does not apply (Phase 0, "A
+  possibly missing loss term"), which would act directly against copies. The copies are
+  not a property of the architecture as such; whether they come from short training, the
+  missing penalty or both is open.
 - Stable bilinear latents are mostly these copies: at θ = 0.7, 61% ± 1% of stable latents
   have a near-copy (≥ 0.9) in their own run against 5% of unstable ones (50% against 1% at
   θ = 0.49). The median stable latent has a within-run nearest neighbour at cosine 0.95,
@@ -203,17 +223,23 @@ to be read with the duplicate count and the reconstruction error. For the traine
 bilinear runs neither alarm is at the collapsed level (76% distinct, NMSE 0.40), but the
 duplicate share is far from zero.
 
-The paper's global similarity Sim_F (Eq. 5) fails the same control:
+A high global similarity is also not evidence of learned features on its own. Two versions
+are reported: Sim_F as written in the paper's Eq. 5, 1 − ‖K − K'‖² / (‖K‖² + ‖K'‖²), which
+equals 2‖F_ab‖² / (‖F_aa‖² + ‖F_bb‖²) on the Gram matrices of the forms; and what the
+authors' code computes (`src/analysis/similarity.py`), 2‖F_ab‖ / (‖F_aa‖ + ‖F_bb‖), with
+unsquared norms, which reads higher.
 
-| Sim_F between | Bilinear | TopK |
-| --- | --- | --- |
-| Different seeds | 0.833 (range 0.830 to 0.836) | 0.984 |
-| Untrained autoencoders | 0.010 to 0.015 | 1.000 |
-| Trained on random-weights Qwen | 0.806 | 0.926 |
+| Between | Bilinear, Eq. 5 | Bilinear, code's version | TopK, Eq. 5 | TopK, code's version |
+| --- | --- | --- | --- | --- |
+| Different seeds | 0.833 (range 0.830 to 0.836) | 0.913 | 0.984 | 0.992 |
+| Untrained autoencoders | 0.010 to 0.015 | not computed | 1.000 | not computed |
+| Trained on random-weights Qwen | 0.806 | 0.902 | 0.926 | 0.962 |
 
-For SAEs Sim_F is saturated before training (8,192 directions span the 1,024-dimensional
-space). For bilinear models it separates trained from untrained, but not a trained model
-from a random-weights model whose autoencoders learned nothing.
+For SAEs the score is saturated before training (8,192 directions span the
+1,024-dimensional space). For bilinear models it separates trained from untrained. The
+random-weights autoencoders score almost as high as real seeds; that score may be correct,
+since their few collapsed forms are shared between the two seeds. The claim is narrow: a
+high score alone does not show that useful features were learned.
 
 ### 4. The stable bilinear latents carry little of the reconstruction; in TopK they carry most
 
@@ -237,6 +263,14 @@ nothing and the unstable 40% carry most of what the model reconstructs. The same
 random sets; unstable set, 21%, 0.666 ± 0.010 against 0.847 ± 0.006). The random-set
 baselines for TopK vary by up to 0.1 between draws, because a few high-norm latents carry
 much of its reconstruction.
+
+The random sets match the named set in number of latents only. Stable bilinear latents are
+smaller and sparser than average: by a proxy for each latent's contribution (mean squared
+activation times squared form norm, `runs/seed_study/composite_energy_share.json`) the
+stable set at θ = 0.7 holds 8.6% ± 0.4% of the total and the unstable set 75.8% ± 1.6%
+(21.7% and 53.9% at θ = 0.49). So the bilinear result partly restates that stable latents
+are small. Gerasimov et al. mask N stable against 4N unstable features to roughly match
+expected active mass; their ablation and this one are not directly comparable.
 
 What distinguishes the two groups (medians per group, θ = 0.7, mean over five seeds):
 
@@ -279,8 +313,10 @@ directions of another seed's set, with size-matched sets.
 | Chance (random subspace of the 1,024-dimensional space) | 0.125 | 0.500 |
 
 The bilinear unstable set of one seed captures about three times more of another seed's
-unstable set than random latents do, and about 60% of the same-seed ceiling. Individual
-unstable latents do not reproduce, but part of the subspace they span does. This is the
+unstable set than random latents do. Relative to the random-latent baseline, the captured
+variance at rank 512 is 53% of the way to the same-seed ceiling
+((0.310 − 0.113) / (0.485 − 0.113)); at rank 1,024 it is 51%, at rank 128, 48%. Individual
+unstable latents do not reproduce, but part of the variance they span does. This is the
 bilinear counterpart of Gerasimov et al.'s finding for SAEs. For the TopK SAE here the
 test has little power: the space has 1,024 dimensions and any 2,756 latents nearly span it.
 
@@ -299,10 +335,10 @@ the labels, so this is an impression and not a measurement.
   never or almost never fire; the rest are weak or partial matches (best cosine 0.45 to 0.68)
   with recognisable patterns.
 
-## Phase 1 at the paper's training length (2,048 steps)
+## Phase 1 at twice the default training length (2,048 steps)
 
-The main study above uses the released default of 1,024 steps. The paper's appendix lists
-2,048. To see whether the Phase 1 findings depend on that, three seeds of each model were
+The main study above uses the released default of 1,024 steps. The paper's appendix table
+lists 2^11 steps (though its token count and the README point to 1,024; see Phase 0). To see whether the Phase 1 findings depend on that, three seeds of each model were
 trained for 2,048 steps on a larger cache (17.8M tokens, extracted with the authors'
 command from the same stream) and analysed the same way. With three seeds a latent is
 stable if it reappears in both other seeds, which is an easier bar than four of four, so
@@ -352,7 +388,7 @@ random sets of the same size in brackets):
 | Unstable set removed | 0.843 ± 0.015 (0.646) | 0.792 ± 0.012 (0.612) | 0.443 ± 0.002 (0.713) | 0.366 ± 0.004 (0.514) |
 | Share of latents in the stable / unstable set | 37% / 46% | 40% / 41% | 40% / 45% | 58% / 26% |
 
-At the paper's length the stable 40% of bilinear latents still reconstruct almost nothing
+At 2,048 steps the stable 40% of bilinear latents still reconstruct almost nothing
 on their own (0.88, worse than a random 40% at 0.73) and the unstable 41% still carry most
 of the reconstruction (0.55 against 0.72). The finding of Phase 1 section 4 is not an
 artefact of the short training.

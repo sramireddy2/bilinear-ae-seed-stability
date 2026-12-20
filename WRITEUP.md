@@ -7,8 +7,8 @@ manifolds" (arXiv 2605.08891). Draft, 2026-12-19. Full tables: [RESULTS.md](RESU
 
 At the released default training length, a bilinear autoencoder's latents reappear across
 random seeds about as often as a TopK SAE's: 31% against 34% of latents are found in all
-four other seeds at cosine 0.7, with 0% for untrained autoencoders. At the paper's length,
-twice as long, the SAE pulls ahead: 58% against 40% (three seeds, found in both others; the
+four other seeds at cosine 0.7, with 0% for untrained autoencoders. With twice the
+training (2,048 steps), the SAE pulls ahead: 58% against 40% (three seeds, found in both others; the
 same count at the default length gives 40% against 37%). At both lengths the two models
 reproduce different things. In the SAE the latents that reproduce are the ones doing the
 reconstruction. In the bilinear autoencoder they are small, sparse latents, many of them
@@ -17,10 +17,14 @@ near-copies that read a single hidden unit: kept alone they reconstruct almost n
 that reproduce in no other seed carry most of the reconstruction. Those unstable latents do
 share part of their subspace across seeds. At matched sparsity the bilinear model is far
 behind: with 32 latents switched on per token its error is 0.79 against 0.32 for the SAE.
-Two side results matter for reading the paper: its global similarity measure does not
-separate a trained model from autoencoders that learned nothing, and its Fig. 4 numbers
-reproduce here with the composite model trained for 2,048 steps and the TopK baseline for
-1,024; at equal length the SAE's lead is larger than the figure shows.
+Two side results matter for reading the paper. A high global similarity score does not by
+itself show that useful features were learned: autoencoders that reconstruct nothing score
+0.81, real seeds 0.83. And at the paper's stated training length I reproduce its TopK
+number but not its composite number, which I match only at twice that length, for a reason
+I have not identified. One caveat applies to all the bilinear results: the authors' README
+mentions a decorrelation penalty that the released training code does not apply, so my
+retrained models lack it. If that penalty matters, the near-copy, stability and ablation
+results could change.
 
 ## Setup
 
@@ -29,7 +33,9 @@ reproduce here with the composite model trained for 2,048 steps and the TopK bas
 - Main study: five seeds each of the composite bilinear autoencoder (8,192 latents, Hoyer
   weight 0.3) and the TopK SAE (k = 32, 8,192 latents) at the released default length
   (1,024 steps, 8.4M tokens). Only the initialisation differs between seeds.
-- Training-length check: three seeds each at the 2,048 steps the paper's appendix lists.
+- Training-length check: three seeds each at 2,048 steps. The paper's appendix and the
+  authors' README give about 8M tokens (1,024 steps) for its Fig. 4; the same appendix table
+  lists 2^11 steps.
 - Seed analysis after Gerasimov et al. (arXiv 2606.12138): a latent is *stable* if its best
   cosine match is at least θ in every other seed, *unstable* if in none. Bilinear latents
   are compared as symmetric forms.
@@ -40,7 +46,7 @@ reproduce here with the composite model trained for 2,048 steps and the TopK bas
   scale.
 - Predictions were written down before any training run; they are scored at the end.
 
-## 1. Stable fractions: similar at the default length, the SAE ahead at the paper's length
+## 1. Stable fractions: similar at the default length, the SAE ahead at twice that
 
 ![Stable fraction against the match threshold](figures/stability_vs_threshold.png)
 
@@ -75,9 +81,8 @@ the counting rule.
 Which thresholds are comparable is a judgement call. Forms built from vectors that match at
 cosine 0.7 match at 0.49, so one can argue for comparing bilinear at 0.49 with TopK at 0.7.
 On that reading the bilinear model is ahead at the default length (0.56 against 0.34) and
-the two are about level at the paper's length (0.65, or 0.59 with near-copies merged,
-against 0.58). At equal thresholds the SAE is ahead at the paper's length at every
-threshold. I do not think the threshold question needs settling, because of what follows.
+the two are about level at 2,048 steps (0.65, or 0.59 with near-copies merged, against
+0.58). At equal thresholds the SAE is ahead at 2,048 steps at every threshold. I do not think the threshold question needs settling, because of what follows.
 
 ## 2. What reproduces in the bilinear model: small latents, many of them copies
 
@@ -89,8 +94,16 @@ near-copy in their own run, against 5% of the unstable ones. Stable latents are 
 sparse and close to rank two; unstable ones are large, dense and mix about 20 hidden units.
 
 The copies recede with training but slowly: 22% of latents at 2,048 steps (40% of the
-stable ones), and 1.5% in the authors' released model, which saw four to eight times more
-tokens again.
+stable ones). The authors' released model has 1.5%, and it differs from my runs in two
+ways that I cannot separate. It saw four to eight times more tokens again. And it may have
+been trained with a loss term mine lack: the authors' README says the paper runs used a
+"default penalty=0.1" and describes the long run behind the released model as having a
+"closed-form decorrelation penalty", and the released model's config carries
+`penalty: 0.1`. In the released code that field exists but the loss never uses it (the loss
+is reconstruction error plus the Hoyer term), and the paper does not mention it. A
+decorrelation penalty would act directly against near-copies. So the near-copies here may
+come from short training, from the missing penalty, or both. This is unconfirmed: a config
+field does not show the term was active in the authors' runs.
 
 ## 3. The stable bilinear latents carry little of the reconstruction
 
@@ -106,7 +119,7 @@ for the full model. The TopK SAE is the reverse: its stable 34% alone reach 0.59
 unstable 40% alone reach 0.97. This holds in all five seeds (standard deviations 0.001 to
 0.011).
 
-It also holds at the paper's training length (three seeds, θ = 0.7):
+It also holds at 2,048 steps (three seeds, θ = 0.7):
 
 | Error with one set kept (random set of the same size) | Bilinear, 2,048 steps | TopK, 2,048 steps |
 | --- | --- | --- |
@@ -129,8 +142,9 @@ the stable sets.*
 
 At rank 512 another seed's unstable set captures 0.31 of the variance of this seed's
 unstable set. Random latents of the other seed capture 0.11, the same seed's own top
-directions 0.49. So the unstable latents are not noise: about 60% of the subspace they span
-is found again in another seed, although the individual latents are not. This matches what
+directions 0.49. So the unstable latents are not noise: the captured variance at rank 512
+is about 53% of the way from the random-latent baseline to the same-seed ceiling
+((0.31 − 0.11) / (0.49 − 0.11)), although the individual latents do not reappear. This matches what
 Gerasimov et al. report for SAEs. For the TopK SAE in this setup the same test has little
 power, because any few thousand directions nearly span a 1,024-dimensional space.
 
@@ -143,9 +157,14 @@ the same in both seeds. TopK SAEs on the same activations show 0.5% stable. A st
 fraction therefore has to be read together with the number of distinct latents and the
 reconstruction error.
 
-**The paper's global similarity does not separate real from random.** Sim_F (the paper's
-Eq. 5) is 0.83 between bilinear seeds and 0.81 between the random-weights-model
-autoencoders. For SAEs it is 1.00 before any training.
+**A high global similarity does not by itself show that useful features were learned.**
+Sim_F as written in the paper's Eq. 5 is 0.83 between bilinear seeds and 0.81 between the
+random-weights-model autoencoders. The score for the latter may well be correct, since
+their collapsed forms really are shared between the two seeds; the point is that the score
+cannot tell that case from a trained model. For SAEs Eq. 5 gives 1.00 before any training.
+The authors' code (`src/analysis/similarity.py`) computes a different quantity, with
+unsquared norms, which reads higher: 0.91 between bilinear seeds and 0.90 for the
+random-weights case. The figure shows Eq. 5.
 
 ![Global similarity with its baselines](figures/global_similarity.png)
 
@@ -183,7 +202,7 @@ bilinear model trained with a hard sparsity constraint would reach.
 
 Product-space error on training tokens, as in the paper's Fig. 4.
 
-| Model | Paper | Here, 1,024 steps (released default) | Here, 2,048 steps (paper's appendix) |
+| Model | Paper | Here, 1,024 steps (released default) | Here, 2,048 steps |
 | --- | --- | --- | --- |
 | Authors' released composite (their weights) | 0.352 | 0.357 | |
 | TopK k = 32 | 0.3194 | 0.3188 | 0.2937 ± 0.0004 |
@@ -191,35 +210,55 @@ Product-space error on training tokens, as in the paper's Fig. 4.
 | Dense-C ("quadratic"), one seed | 0.3301 | 0.3450 | 0.3368 |
 | Atomic, 8,192 latents, one seed | 0.3965 | 0.4320 | 0.4292 |
 
-The released model and the TopK baseline reproduce to three decimals at the released
-default length. The retrained composite model does not (0.407 against 0.381), and the cause
-is training length: at the 2,048 steps the paper's appendix lists, three seeds give 0.3815
-against the paper's 0.3809. The dense-C model comes within 2% (0.337 against 0.330). The
-atomic model does not move with training length (0.429 against 0.397); the paper's bar lies
-between my 8,192-latent and 16,384-latent atomic runs (0.432 and 0.372 at the default
-length), so it may be a model of a different size.
+The TopK baseline reproduces to three decimals at the released default length (0.3188
+against 0.3194), and the authors' released model to within 1.5% (0.357 against 0.352). The
+retrained composite model does not: 0.407 against 0.381 at 1,024 steps. At 2,048 steps
+three seeds give 0.3815, which matches the paper's 0.3809. The dense-C model comes within
+2% at 2,048 steps (0.337 against 0.330). The atomic model does not move with training
+length (0.429 against 0.397); the paper's bar lies between my 8,192-latent and
+16,384-latent atomic runs (0.432 and 0.372 at the default length), so it may be a model of
+a different size.
 
-One thing the authors may want to check: the paper's TopK number matches my run at 1,024
-steps, and its composite number matches my runs at 2,048 steps. With both at 2,048 steps
-the TopK SAE scores 0.294, not 0.319, so the gap between the SAE and the best bilinear
-model in Fig. 4 would be 0.294 against 0.337 rather than 0.319 against 0.330. I cannot tell
-from the outside which lengths were used for the figure.
+I do not know why the composite number needs 2,048 steps here. The paper's appendix table
+gives about 8M tokens in total, the authors' README gives `steps=1024` for all the paper's
+runs, composite and TopK alike, and the appendix says the 64M-token viewer model was
+trained 8x longer than Fig. 4. All of these mean 1,024 steps; only the step count in that
+same table, 2^11, disagrees. So I have no reason to think the two models in Fig. 4 were
+trained for different lengths. What I can say is that my TopK run matches at 1,024 steps
+and my composite runs match only at 2,048. Candidate causes I have not tested: the
+decorrelation penalty described in section 2, which my runs lack; the batch size, which
+was halved in the repository in April 2026; and other differences between the released
+code and the code that made the figure. Training length is one way to close the gap, not
+a demonstrated cause.
+
+A question for the authors: which training length, and which loss, produced the composite
+bar in Fig. 4? If length does matter, note that a TopK SAE at 2,048 steps scores 0.294.
 
 ## Limitations
 
+- **A possibly missing loss term.** The authors' README and the released model's config
+  point to a decorrelation penalty that the released training code does not apply (section
+  2). My retrained bilinear models were trained without it. If the authors' models had it,
+  the near-copy latents, the stable fractions and the ablation result for the bilinear
+  model could all be different from what a faithful retraining would give. Unconfirmed.
 - **Training length.** The main seed study is at the released default length; the check at
-  the paper's length has three seeds, not five. The released model, trained four to eight
-  times longer again, has almost no near-copy latents, and no seed study exists at that
-  length. The trend from 1,024 to 2,048 steps (bilinear stability up a little, SAE
-  stability up a lot, the ablation pattern unchanged) may not continue.
+  2,048 steps has three seeds, not five. The released model, trained four to eight times
+  longer again, has almost no near-copy latents, and no seed study exists at that length.
+  The trend from 1,024 to 2,048 steps (bilinear stability up a little, SAE stability up a
+  lot, the ablation pattern unchanged) may not continue.
 - One model, one layer, one dictionary size, one k and one Hoyer weight for the seed study.
 - Two to four other seeds per latent. Gerasimov et al. use 95.
 - Cosine thresholds are applied in spaces of very different dimension (1,024 for SAE
   directions, 524,800 for symmetric forms). No threshold mapping is clearly right; I report
   0.49 and 0.7 for both.
 - The ± values are over seeds that share runs, so they understate the uncertainty.
-- The ablation zeroes latents without retraining, with three random sets per seed as the
-  baseline.
+- The ablation zeroes latents without retraining, and its random sets match the named set
+  in number of latents only. Stable bilinear latents are smaller and sparser than average:
+  by a proxy for each latent's contribution (mean squared activation times squared form
+  norm) the stable 31% hold 9% of the total and the unstable 40% hold 76%. So the result
+  partly restates that stable latents are small. Gerasimov et al. mask N stable against 4N
+  unstable features to roughly match expected active mass, so their ablation and this one
+  are not directly comparable.
 - The matched-L0 comparison switches bilinear latents off after training, at the default
   length only. A bilinear model trained with a hard sparsity constraint could do better;
   the curve is not a verdict on the method.

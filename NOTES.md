@@ -99,6 +99,14 @@ checked. Items here correct or sharpen [PLAN.md](PLAN.md).
     sequences (250,367 tokens) have no row in common with the cache. Without the exclusion
     step about 60% of the "held-out" set would have been training text.
 
+15. **`penalty` is in the config but not in the loss.** `Config.penalty = 0.1`
+    (`src/autoencoders/base.py:58`) is read by no training code at the pinned commit (only a weight-migration script copies it): `loss_fn` is
+    reconstruction error plus the Hoyer term, and `train.yaml` has no such key. The README
+    says the paper runs used "default `penalty=0.1`" and calls the released model's run
+    "with the closed-form decorrelation penalty". So the authors' runs may have had a loss
+    term that models retrained from the released code lack. Found on 2026-12-19, after
+    all runs; not tested.
+
 ## Metric definitions taken from Gerasimov et al. (verified in the HTML)
 
 - Match: cos(decoder_i^(A), decoder_j^(B)) ≥ θ, θ = 0.7, following Leask et al. (2025); no

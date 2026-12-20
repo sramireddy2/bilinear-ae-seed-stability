@@ -59,7 +59,7 @@ bash infra/gpu_run.sh phase2b     # two more seeds for every phase 2 setting
 bash infra/gpu_run.sh phase0b     # training-length sweep
 bash infra/gpu_run.sh examples
 bash infra/extra_studies2.sh && bash infra/extra_studies3.sh && bash infra/extra_studies4.sh
-bash infra/gpu_run.sh long        # three seeds of each model at the paper's 2,048 steps (needs 12 GB of swap, see below)
+bash infra/gpu_run.sh long        # three seeds of each model at 2,048 steps (needs 12 GB of swap, see below)
 bash infra/gpu_run.sh long0       # the other two bilinear variants at 2,048 steps
 
 # anywhere, from the JSON records
