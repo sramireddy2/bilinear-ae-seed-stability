@@ -112,3 +112,10 @@ Run one GPU stage at a time: the dataset stream used during extraction holds 24 
 host memory. On a 32 GB machine add a swap file before extracting the larger cache
 (`sudo fallocate -l 12G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile &&
 sudo swapon /swapfile`), and remove it afterwards.
+
+## License
+
+MIT, see [LICENSE](LICENSE). It covers the code and documents in this repository. The
+authors' code (`third_party/manifolds`, fetched separately and not included here) is under
+its own MIT license. The text excerpts under `runs/examples/` come from the FineWeb-Edu
+dataset and keep that dataset's terms.
