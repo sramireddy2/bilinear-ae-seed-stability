@@ -98,12 +98,12 @@ stable ones). The authors' released model has 1.5%, and it differs from my runs 
 ways that I cannot separate. It saw four to eight times more tokens again. And it may have
 been trained with a loss term mine lack: the authors' README says the paper runs used a
 "default penalty=0.1" and describes the long run behind the released model as having a
-"closed-form decorrelation penalty", and the released model's config carries
-`penalty: 0.1`. In the released code that field exists but the loss never uses it (the loss
-is reconstruction error plus the Hoyer term), and the paper does not mention it. A
-decorrelation penalty would act directly against near-copies. So the near-copies here may
-come from short training, from the missing penalty, or both. This is unconfirmed: a config
-field does not show the term was active in the authors' runs.
+"closed-form decorrelation penalty". In the released code that setting exists but the loss
+never uses it (the loss is reconstruction error plus the Hoyer term), and the paper does
+not mention it. A decorrelation penalty would act directly against near-copies. So the
+near-copies here may come from short training, from the missing penalty, or both. This is
+unconfirmed. The README's wording is the only evidence: the released model's config does
+carry `penalty: 0.1`, but so does every model I retrained, because it is the default.
 
 ## 3. The stable bilinear latents carry little of the reconstruction
 

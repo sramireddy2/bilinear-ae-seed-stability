@@ -98,12 +98,14 @@ What does not reproduce at the released default length:
 - **A possibly missing loss term.** The README's "Paper experiments" section says the runs
   used "default `penalty=0.1` ... from the yaml" and describes the long run behind the
   released model as "with the closed-form decorrelation penalty"
-  (`autoencoder.penalty=0.1`); the released model's config carries `penalty: 0.1`. At the
+  (`autoencoder.penalty=0.1`). The released model's config carries `penalty: 0.1`, but so
+  does every model retrained here, because it is the default, so the field is no evidence
+  either way. At the
   pinned commit `penalty` is a field of the config class (`src/autoencoders/base.py`,
   line 58) that no training code reads: `loss_fn` returns reconstruction error plus the Hoyer term and never reads it,
   `train.yaml` has no such key, and the paper does not mention it. Every bilinear model
   retrained here was therefore trained without a decorrelation term. Whether the authors'
-  runs had one active is unconfirmed; a config field does not show it. If they did, it is
+  runs had one active is unconfirmed; the README's wording is the only evidence. If they did, it is
   an alternative explanation for the near-copy latents (Phase 1 section 2) and possibly
   for the composite gap at 1,024 steps, and the stability and ablation results for the
   bilinear model could differ under a faithful retraining.
