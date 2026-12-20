@@ -10,6 +10,43 @@ Extends Dooms, Gauderis et al., "Bilinear autoencoders find interpretable manifo
 2. **Sparsity-matched comparison.** Hoyer density computed the same way on both model types,
    and an L0 obtained by switching bilinear latents off after training.
 
+## Findings
+
+One model (Qwen3.5-0.8B, layer 18 MLP input), 8,192 latents, five seeds per autoencoder
+at the released default training length (1,024 steps) and three seeds at 2,048 steps.
+Errors are product-space NMSE on held-out tokens. Details, nulls and figures are in
+[WRITEUP.md](WRITEUP.md).
+
+- **Stable fractions are similar at the default length, and the SAE is ahead with more
+  training.** At cosine 0.7, 31% of bilinear latents and 34% of TopK SAE latents are found
+  in all four other seeds (0% for untrained autoencoders). At 2,048 steps, counting latents
+  found in both other seeds, it is 40% against 58%.
+- **The two models reproduce different things.** In the SAE the stable latents do the
+  reconstruction. In the bilinear model they are small, sparse latents: kept alone they give
+  an error of 0.88 to 0.94 (full model 0.38 to 0.41), while the 40% of latents found in no
+  other seed carry most of the reconstruction.
+- **Many bilinear latents are near-copies.** 30% of latents have a near-copy in the same
+  model at the default length and 22% at 2,048 steps (TopK: 0%). Of the stable latents,
+  61% have one at the default length and 40% at 2,048 steps.
+- **The unstable bilinear latents share part of their subspace.** Another seed's unstable
+  set captures about 53% of the way from a random-latent baseline to the same-seed ceiling.
+- **At matched sparsity the bilinear model is far behind.** With 32 latents switched on per
+  token after training, its error is 0.79 against 0.32 for the SAE. Hoyer density cannot
+  match the two either: the ranges do not overlap.
+- **A high global similarity score is not evidence of learned features on its own.**
+  Autoencoders trained on a randomly initialised model, which reconstruct nothing, score
+  0.81; real seeds score 0.83.
+
+Two open points, both questions for the paper's authors:
+
+- The paper's TopK number reproduces at its stated training length. Its composite number is
+  matched here only at twice that length, for a reason not identified.
+- The authors' README mentions a decorrelation penalty that the released training code does
+  not apply, so the bilinear models retrained here lack it. If it matters, the near-copy,
+  stability and ablation results could change.
+
+## Documents
+
 Write-up with figures: [WRITEUP.md](WRITEUP.md). Full tables: [RESULTS.md](RESULTS.md).
 Plan: [PLAN.md](PLAN.md). What the code and papers say that differs from the plan:
 [NOTES.md](NOTES.md). Predictions written before the runs: [PREDICTIONS.md](PREDICTIONS.md).
